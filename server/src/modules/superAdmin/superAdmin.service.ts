@@ -10,6 +10,7 @@ import {
   type SuperAdminUserQueryInput,
 } from '@fitledger/shared';
 import { prisma } from '../../config/prisma.js';
+import { invalidateAuthGymCache, invalidateAuthUserCache } from '../../middleware/auth.js';
 import { hashPassword } from '../../utils/crypto.js';
 import { BadRequestError, ConflictError, NotFoundError } from '../../utils/errors.js';
 import { buildPaginationMeta } from '../../utils/response.js';
@@ -317,6 +318,7 @@ export async function updateGymStatus(
     return gym;
   });
 
+  invalidateAuthGymCache(gymId);
   return formatGymSummary(updated);
 }
 
@@ -364,6 +366,7 @@ export async function updateGymFeatures(
     return gym;
   });
 
+  invalidateAuthGymCache(gymId);
   return formatGymSummary(updated);
 }
 
@@ -541,6 +544,7 @@ export async function updateAuthorizedUserStatus(
     return row;
   });
 
+  invalidateAuthUserCache(targetUserId);
   return updated;
 }
 
@@ -583,5 +587,6 @@ export async function resetAuthorizedUserPassword(
     });
   });
 
+  invalidateAuthUserCache(targetUserId);
   return { reset: true };
 }

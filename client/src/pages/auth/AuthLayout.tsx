@@ -47,24 +47,24 @@ export function AuthLayout({ title, subtitle, children }: AuthLayoutProps) {
   return (
     <div className="min-h-screen bg-canvas text-ink lg:grid lg:grid-cols-12">
       {/* Left Brand & Live Product Showcase Panel (Desktop & Laptop 1024px+) */}
-      <aside className="relative hidden lg:flex lg:col-span-6 flex-col justify-between overflow-hidden bg-[#091221] border-r border-line p-10 xl:p-12 text-white">
-        {/* Subtle architectural grid + ambient radial spotlight */}
+      <aside className="relative hidden lg:flex lg:col-span-6 flex-col justify-between overflow-hidden bg-brand-panel border-r border-line p-10 xl:p-12 text-white">
+        {/* Subtle architectural grid + ambient royal spotlight */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-25"
+          className="pointer-events-none absolute inset-0 opacity-20"
           style={{
             backgroundImage:
-              'linear-gradient(to right, rgba(148,163,184,0.12) 1px, transparent 1px), linear-gradient(to bottom, rgba(148,163,184,0.12) 1px, transparent 1px)',
+              'linear-gradient(to right, rgba(223,192,104,0.14) 1px, transparent 1px), linear-gradient(to bottom, rgba(223,192,104,0.14) 1px, transparent 1px)',
             backgroundSize: '42px 42px',
           }}
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -top-28 -left-24 h-96 w-96 rounded-full bg-[#3B82F6]/20 blur-3xl"
+          className="pointer-events-none absolute -top-28 -left-24 h-96 w-96 rounded-full bg-[#DFC068]/15 blur-3xl"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -bottom-32 -right-20 h-96 w-96 rounded-full bg-[#10B981]/10 blur-3xl"
+          className="pointer-events-none absolute -bottom-32 -right-20 h-96 w-96 rounded-full bg-[#D48B54]/14 blur-3xl"
         />
 
         {/* Brand Lockup */}
@@ -73,13 +73,13 @@ export function AuthLayout({ title, subtitle, children }: AuthLayoutProps) {
             <img
               src="/icons/icon-192.png"
               alt="GymPulse"
-              className="h-10 w-10 rounded-xl border border-white/15 shadow-lg"
+              className="h-10 w-10 rounded-xl border border-[#DFC068]/30 shadow-lg"
             />
             <div>
               <div className="flex items-center gap-2">
-                <p className="text-lg font-bold tracking-tight text-white">GymPulse</p>
-                <span className="rounded-full border border-[#3B82F6]/40 bg-[#3B82F6]/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#93C5FD]">
-                  SaaS
+                <p className="font-display text-lg font-bold tracking-tight text-white">GymPulse</p>
+                <span className="rounded-full border border-[#DFC068]/40 bg-[#DFC068]/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#F1D98C]">
+                  Royal SaaS
                 </span>
               </div>
               <p className="text-xs text-slate-300/80">Run Your Gym. Not Your Register.</p>
@@ -105,11 +105,13 @@ export function AuthLayout({ title, subtitle, children }: AuthLayoutProps) {
           </div>
 
           {/* Executive Live Product Preview Card */}
-          <div className="rounded-2xl border border-white/10 bg-[#101B2F]/90 p-5 shadow-2xl space-y-4">
+          <div className="rounded-2xl border border-[#DFC068]/20 bg-[#0F1422]/95 p-5 shadow-2xl space-y-4">
             <div className="flex items-center justify-between border-b border-white/10 pb-3">
               <div className="flex items-center gap-2">
-                <Activity className="h-4 w-4 text-[#60A5FA]" />
-                <span className="text-xs font-semibold text-white">Daily Studio Pulse</span>
+                <Activity className="h-4 w-4 text-[#DFC068]" />
+                <span className="font-display text-xs font-semibold text-white">
+                  Daily Studio Pulse
+                </span>
               </div>
               <span className="text-[11px] text-slate-400 tabular-nums">IST • Today</span>
             </div>
@@ -117,19 +119,21 @@ export function AuthLayout({ title, subtitle, children }: AuthLayoutProps) {
             <div className="grid grid-cols-3 gap-2.5">
               <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
                 <p className="text-[10px] uppercase tracking-wider text-slate-400">Active</p>
-                <p className="mt-1 text-lg font-bold text-white tabular-nums">248</p>
+                <p className="mt-1 font-display text-lg font-bold text-white tabular-nums">248</p>
                 <p className="mt-0.5 flex items-center gap-1 text-[10px] text-emerald-400">
                   <TrendingUp className="h-3 w-3" /> +12%
                 </p>
               </div>
-              <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
-                <p className="text-[10px] uppercase tracking-wider text-slate-400">Collected</p>
-                <p className="mt-1 text-lg font-bold text-white tabular-nums">₹28,500</p>
+              <div className="rounded-xl border border-[#DFC068]/25 bg-[#DFC068]/[0.06] p-3">
+                <p className="text-[10px] uppercase tracking-wider text-[#F1D98C]/80">Collected</p>
+                <p className="mt-1 font-display text-lg font-bold text-[#F1D98C] tabular-nums">
+                  ₹28,500
+                </p>
                 <p className="mt-0.5 text-[10px] text-slate-400">UPI &amp; Cash</p>
               </div>
               <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
                 <p className="text-[10px] uppercase tracking-wider text-slate-400">Expiring</p>
-                <p className="mt-1 text-lg font-bold text-amber-300 tabular-nums">14</p>
+                <p className="mt-1 font-display text-lg font-bold text-amber-300 tabular-nums">14</p>
                 <p className="mt-0.5 text-[10px] text-slate-400">Next 7 days</p>
               </div>
             </div>
@@ -150,7 +154,7 @@ export function AuthLayout({ title, subtitle, children }: AuthLayoutProps) {
               const Icon = cap.icon;
               return (
                 <div key={cap.title} className="space-y-1">
-                  <div className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-white/10 text-[#60A5FA]">
+                  <div className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[#DFC068]/25 bg-[#DFC068]/10 text-[#DFC068]">
                     <Icon className="h-3.5 w-3.5" />
                   </div>
                   <p className="text-xs font-semibold text-white">{cap.title}</p>
@@ -165,7 +169,7 @@ export function AuthLayout({ title, subtitle, children }: AuthLayoutProps) {
         <div className="relative flex items-center justify-between text-xs text-slate-400 border-t border-white/10 pt-4">
           <span>INR Billing • DD/MM/YYYY • Asia/Kolkata</span>
           <span className="inline-flex items-center gap-1 text-slate-300">
-            <ShieldCheck className="h-3.5 w-3.5 text-[#60A5FA]" />
+            <ShieldCheck className="h-3.5 w-3.5 text-[#DFC068]" />
             Tenant Isolated
           </span>
         </div>

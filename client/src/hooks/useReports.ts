@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { apiRequest } from '@/services/apiClient';
 
 export interface ReportSummaryDto {
@@ -62,6 +62,7 @@ export function useReportSummary(params: {
 }) {
   return useQuery({
     queryKey: ['reports', params],
+    placeholderData: keepPreviousData,
     queryFn: async () => {
       const sp = new URLSearchParams({ period: params.period });
       if (params.date) sp.set('date', params.date);

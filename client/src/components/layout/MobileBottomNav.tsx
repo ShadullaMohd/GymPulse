@@ -37,8 +37,10 @@ export function MobileBottomNav({ onOpenMore }: MobileBottomNavProps) {
               <>
                 <span
                   className={cn(
-                    'flex h-7 w-12 items-center justify-center rounded-full transition-colors',
-                    isActive ? 'bg-brand-soft text-brand-soft-fg' : 'bg-transparent',
+                    'flex h-7 w-12 items-center justify-center rounded-full border transition-all',
+                    isActive
+                      ? 'border-brand-soft-border bg-brand-soft text-brand-soft-fg shadow-sm'
+                      : 'border-transparent bg-transparent',
                   )}
                 >
                   <Icon className={cn('h-[18px] w-[18px]', isActive && 'stroke-[2.25]')} />

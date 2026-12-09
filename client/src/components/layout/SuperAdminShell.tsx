@@ -32,18 +32,20 @@ function SuperAdminSidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 
   return (
     <div className="flex h-full flex-col bg-surface text-ink">
-      <div className="flex h-16 items-center gap-2.5 border-b border-line px-5">
-        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand text-brand-fg">
-          <Shield className="h-4 w-4" />
-        </div>
+      <div className="flex h-16 items-center gap-3 border-b border-line px-4">
+        <img
+          src="/icons/icon-192.png"
+          alt="GymPulse"
+          className="h-9 w-9 shrink-0 rounded-xl border border-line shadow-sm"
+        />
         <div className="min-w-0">
-          <p className="text-sm font-semibold tracking-tight text-ink">GymPulse Admin</p>
+          <p className="font-display text-sm font-bold tracking-tight text-ink">GymPulse Admin</p>
           <p className="truncate text-[11px] text-ink-muted">Platform Control Plane</p>
         </div>
       </div>
 
-      <nav className="flex-1 space-y-1 px-3 py-4">
-        <p className="px-3 pb-1 text-[11px] font-medium uppercase tracking-wider text-ink-subtle">
+      <nav className="flex-1 space-y-1 px-3 py-5">
+        <p className="px-3 pb-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-subtle">
           SaaS Administration
         </p>
         {ADMIN_NAV.map((item) => {
@@ -56,10 +58,10 @@ function SuperAdminSidebarContent({ onNavigate }: { onNavigate?: () => void }) {
               onClick={onNavigate}
               className={({ isActive }) =>
                 cn(
-                  'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
+                  'flex items-center gap-3 rounded-xl border px-3 py-2.5 text-sm font-medium transition-all',
                   isActive
-                    ? 'bg-brand text-brand-fg'
-                    : 'text-ink-muted hover:bg-surface-hover hover:text-ink',
+                    ? 'border-brand-soft-border bg-brand-soft text-brand-soft-fg shadow-[inset_3px_0_0_var(--fl-primary)] font-semibold'
+                    : 'border-transparent text-ink-muted hover:bg-surface-hover hover:text-ink',
                 )
               }
             >
@@ -71,14 +73,16 @@ function SuperAdminSidebarContent({ onNavigate }: { onNavigate?: () => void }) {
       </nav>
 
       <div className="border-t border-line p-3">
-        <div className="flex items-center justify-between gap-2 rounded-lg px-2 py-2">
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-line bg-surface-subtle p-2.5">
           <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-soft text-xs font-semibold text-brand-soft-fg">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-brand-soft-border bg-brand-soft text-xs font-bold text-brand-soft-fg">
               {getInitials(user?.fullName)}
             </div>
             <div className="min-w-0">
-              <p className="truncate text-xs font-medium text-ink">{user?.fullName}</p>
-              <p className="truncate text-[11px] text-ink-muted">SUPER ADMIN</p>
+              <p className="truncate text-xs font-semibold text-ink">{user?.fullName}</p>
+              <p className="truncate text-[10px] font-medium uppercase tracking-wider text-ink-muted">
+                SUPER ADMIN
+              </p>
             </div>
           </div>
           <button
@@ -86,7 +90,7 @@ function SuperAdminSidebarContent({ onNavigate }: { onNavigate?: () => void }) {
             onClick={() => void logout()}
             title="Sign out"
             aria-label="Sign out"
-            className="rounded-md p-2 text-ink-muted hover:bg-surface-hover hover:text-tone-danger-fg cursor-pointer"
+            className="rounded-lg p-2 text-ink-muted hover:bg-surface-hover hover:text-tone-danger-fg cursor-pointer"
           >
             <LogOut className="h-4 w-4" />
           </button>

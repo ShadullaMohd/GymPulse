@@ -52,8 +52,9 @@ export async function listPayments(
   };
 
   const skip = (query.page - 1) * query.pageSize;
+  const { type: _ignoredType, status: _ignoredStatus, ...baseSummaryWhere } = where;
 
-  const [total, rows, paidAgg, refundAgg, pendingAgg] = await Promise.all([
+  const [total, rows, summaryGroups] = await Promise.all([
     prisma.payment.count({ where }),
     prisma.payment.findMany({
       where,
@@ -76,23 +77,32 @@ export async function listPayments(
       skip,
       take: query.pageSize,
     }),
-    prisma.payment.aggregate({
-      where: { ...where, type: 'PAYMENT', status: 'COMPLETED' },
-      _sum: { amount: true },
-    }),
-    prisma.payment.aggregate({
-      where: { ...where, type: 'REFUND', status: 'COMPLETED' },
-      _sum: { amount: true },
-    }),
-    prisma.payment.aggregate({
-      where: { ...where, status: 'PENDING' },
+    prisma.payment.groupBy({
+      by: ['type', 'status'],
+      where: baseSummaryWhere,
       _sum: { amount: true },
       _count: { _all: true },
     }),
   ]);
 
-  const totalCollected = toNumberMoney(paidAgg._sum.amount);
-  const totalRefunded = toNumberMoney(refundAgg._sum.amount);
+  let totalCollected = 0;
+  let totalRefunded = 0;
+  let pendingAmount = 0;
+  let pendingCount = 0;
+
+  for (const group of summaryGroups) {
+    const amt = toNumberMoney(group._sum.amount);
+    if (group.status === 'PENDING') {
+      pendingAmount = roundMoney(pendingAmount + amt);
+      pendingCount += group._count._all;
+    } else if (group.status === 'COMPLETED') {
+      if (group.type === 'PAYMENT') {
+        totalCollected = roundMoney(totalCollected + amt);
+      } else if (group.type === 'REFUND') {
+        totalRefunded = roundMoney(totalRefunded + amt);
+      }
+    }
+  }
 
   return {
     items: rows.map((p) => ({
@@ -123,8 +133,8 @@ export async function listPayments(
       totalCollected,
       totalRefunded,
       netRevenue: roundMoney(totalCollected - totalRefunded),
-      pendingAmount: toNumberMoney(pendingAgg._sum.amount),
-      pendingCount: pendingAgg._count._all,
+      pendingAmount,
+      pendingCount,
     },
     meta: buildPaginationMeta(query.page, query.pageSize, total),
   };

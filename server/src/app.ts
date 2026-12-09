@@ -1,3 +1,4 @@
+import { gzipSync } from 'node:zlib';
 import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
@@ -47,7 +48,33 @@ export function createApp() {
   app.use(express.urlencoded({ extended: true, limit: '2mb' }));
   app.use(cookieParser());
 
-  app.use('/uploads', express.static(uploadsDir));
+  // Compress sizable JSON API payloads (reports, member lists, dashboard telemetry) cleanly
+  app.use('/api/v1', (req, res, next) => {
+    const acceptEncoding = req.header('accept-encoding') || '';
+    if (!acceptEncoding.includes('gzip')) {
+      next();
+      return;
+    }
+    const originalJson = res.json.bind(res);
+    res.json = (body: unknown) => {
+      if (res.headersSent) {
+        return originalJson(body);
+      }
+      const serialized = JSON.stringify(body);
+      if (!serialized || serialized.length < 1024) {
+        return originalJson(body);
+      }
+      const compressed = gzipSync(serialized);
+      res.setHeader('Content-Encoding', 'gzip');
+      res.setHeader('Vary', 'Accept-Encoding');
+      res.setHeader('Content-Type', 'application/json; charset=utf-8');
+      res.removeHeader('Content-Length');
+      return res.send(compressed);
+    };
+    next();
+  });
+
+  app.use('/uploads', express.static(uploadsDir, { maxAge: '1d', etag: true }));
   app.use('/api/v1', apiLimiter, apiRouter);
 
   app.use(notFoundHandler);

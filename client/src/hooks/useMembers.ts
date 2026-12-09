@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { CreateMemberInput, MemberQueryInput, UpdateMemberInput } from '@fitledger/shared';
 import { apiRequest } from '@/services/apiClient';
 import type { MemberListItemDto, MemberProfileDto } from '@/types/domain';
@@ -17,6 +17,7 @@ function toQueryString(params: Partial<MemberQueryInput>): string {
 export function useMembers(query: Partial<MemberQueryInput>) {
   return useQuery({
     queryKey: ['members', query],
+    placeholderData: keepPreviousData,
     queryFn: async () => {
       const res = await apiRequest<MemberListItemDto[]>(`/members${toQueryString(query)}`);
       return { items: res.data, meta: res.meta };

@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   GymFeatureFlags,
   SuperAdminAddGymUserInput,
@@ -104,6 +104,7 @@ export function useSuperAdminOverview() {
 export function useSuperAdminGyms(query: Partial<SuperAdminGymQueryInput>) {
   return useQuery({
     queryKey: ['super-admin', 'gyms', query],
+    placeholderData: keepPreviousData,
     queryFn: async () => {
       const sp = new URLSearchParams();
       Object.entries(query).forEach(([k, v]) => {
@@ -130,6 +131,7 @@ export function useSuperAdminGymDetail(gymId: string | undefined) {
 export function useSuperAdminUsers(query: Partial<SuperAdminUserQueryInput>) {
   return useQuery({
     queryKey: ['super-admin', 'users', query],
+    placeholderData: keepPreviousData,
     queryFn: async () => {
       const sp = new URLSearchParams();
       Object.entries(query).forEach(([k, v]) => {

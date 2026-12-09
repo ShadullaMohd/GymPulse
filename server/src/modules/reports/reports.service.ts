@@ -88,13 +88,14 @@ export async function generateReportSummary(
         cancelledAt: null,
       },
     }),
-    prisma.payment.findMany({
+    prisma.payment.groupBy({
+      by: ['type'],
       where: {
         gymId,
         status: 'COMPLETED',
         paymentDate: { gte: todayUtc.startUtc, lt: todayUtc.endExclusiveUtc },
       },
-      select: { type: true, amount: true },
+      _sum: { amount: true },
     }),
     prisma.payment.findMany({
       where: {
@@ -108,14 +109,16 @@ export async function generateReportSummary(
       },
       orderBy: { paymentDate: 'desc' },
     }),
-    prisma.membership.findMany({
-      where: {
-        gymId,
-        cancelledAt: null,
-        paymentStatus: { in: ['UNPAID', 'PARTIAL'] },
-      },
-      select: { finalAmount: true, paidAmount: true },
-    }),
+    prisma.$queryRaw<Array<{ pending_amount: number; pending_count: number }>>`
+      SELECT
+        COALESCE(SUM(GREATEST("finalAmount" - "paidAmount", 0)), 0)::float8 AS pending_amount,
+        COUNT(*)::int AS pending_count
+      FROM "Membership"
+      WHERE "gymId" = ${gymId}::uuid
+        AND "cancelledAt" IS NULL
+        AND "paymentStatus" IN ('UNPAID', 'PARTIAL')
+        AND ("finalAmount" - "paidAmount") > 0
+    `,
     prisma.member.findMany({
       where: {
         gymId,
@@ -145,10 +148,10 @@ export async function generateReportSummary(
   ]);
 
   let paymentsCollectedToday = 0;
-  for (const p of todayPayments) {
-    const amt = toNumberMoney(p.amount);
+  for (const row of todayPayments) {
+    const amt = toNumberMoney(row._sum.amount);
     paymentsCollectedToday = roundMoney(
-      paymentsCollectedToday + (p.type === 'REFUND' ? -amt : amt),
+      paymentsCollectedToday + (row.type === 'REFUND' ? -amt : amt),
     );
   }
 
@@ -171,18 +174,8 @@ export async function generateReportSummary(
 
   const totalRevenue = roundMoney(totalCollections - totalRefunds);
 
-  let pendingPaymentsAmount = 0;
-  let pendingPaymentsCount = 0;
-  for (const row of openDues) {
-    const due = Math.max(
-      0,
-      roundMoney(toNumberMoney(row.finalAmount) - toNumberMoney(row.paidAmount)),
-    );
-    if (due > 0) {
-      pendingPaymentsAmount = roundMoney(pendingPaymentsAmount + due);
-      pendingPaymentsCount += 1;
-    }
-  }
+  const pendingPaymentsAmount = roundMoney(Number(openDues[0]?.pending_amount ?? 0));
+  const pendingPaymentsCount = Number(openDues[0]?.pending_count ?? 0);
 
   return {
     gymName: gym.name,

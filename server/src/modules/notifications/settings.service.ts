@@ -5,6 +5,7 @@ import {
   type UpdateUserProfileInput,
 } from '@fitledger/shared';
 import { prisma } from '../../config/prisma.js';
+import { invalidateAuthUserCache } from '../../middleware/auth.js';
 import { hashPassword, verifyPassword } from '../../utils/crypto.js';
 import { BadRequestError, UnauthorizedError } from '../../utils/errors.js';
 import { recordAuditLog } from '../audit/audit.service.js';
@@ -41,6 +42,7 @@ export async function updateUserProfile(
     return user;
   });
 
+  invalidateAuthUserCache(userId);
   return updated;
 }
 
@@ -85,6 +87,7 @@ export async function changeUserPassword(
     });
   });
 
+  invalidateAuthUserCache(userId);
   return { changed: true };
 }
 

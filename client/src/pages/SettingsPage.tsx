@@ -407,8 +407,8 @@ export function SettingsPage() {
               >
                 <Moon className="h-5 w-5 shrink-0" />
                 <div>
-                  <p className="text-sm font-semibold">Dark Mode (Default)</p>
-                  <p className="text-xs text-ink-muted">Low-glare navy slate interface</p>
+                  <p className="text-sm font-semibold">Obsidian Dark (Default)</p>
+                  <p className="text-xs text-ink-muted">Royal obsidian &amp; champagne gold theme</p>
                 </div>
               </button>
               <button
@@ -422,8 +422,8 @@ export function SettingsPage() {
               >
                 <Sun className="h-5 w-5 shrink-0" />
                 <div>
-                  <p className="text-sm font-semibold">Light Mode</p>
-                  <p className="text-xs text-ink-muted">Crisp off-white commercial surface</p>
+                  <p className="text-sm font-semibold">Ivory Light Mode</p>
+                  <p className="text-xs text-ink-muted">Warm alabaster ivory &amp; espresso charcoal</p>
                 </div>
               </button>
             </CardContent>

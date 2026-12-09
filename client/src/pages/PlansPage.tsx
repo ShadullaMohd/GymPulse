@@ -69,17 +69,28 @@ export function PlansPage() {
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {plans.map((plan) => (
-            <Card key={plan.id} className="flex flex-col justify-between">
+            <Card
+              key={plan.id}
+              className="relative overflow-hidden flex flex-col justify-between transition-all hover:-translate-y-0.5 hover:border-brand-soft-border"
+            >
+              <div
+                aria-hidden="true"
+                className={`h-[3px] w-full ${
+                  plan.status === 'ACTIVE'
+                    ? 'bg-gradient-to-r from-brand via-accent to-transparent'
+                    : 'bg-line'
+                }`}
+              />
               <CardContent className="space-y-3">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <h3 className="text-base font-semibold text-ink">{plan.name}</h3>
+                    <h3 className="font-display text-base font-bold text-ink">{plan.name}</h3>
                     <p className="text-xs text-ink-muted capitalize">{plan.durationLabel}</p>
                   </div>
                   <StatusBadge status={plan.status} />
                 </div>
 
-                <p className="text-2xl font-semibold text-ink tabular-nums">
+                <p className="font-display text-2xl font-bold text-ink tabular-nums tracking-tight">
                   {formatCurrency(plan.price, gym?.currency)}
                 </p>
 

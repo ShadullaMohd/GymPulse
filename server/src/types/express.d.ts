@@ -1,4 +1,5 @@
 import type { GymFeatureFlags, PlatformRole, UserRole } from '@fitledger/shared';
+import type { formatGymSummary } from '../utils/gymSummary.js';
 
 export interface AuthContext {
   userId: string;
@@ -25,11 +26,26 @@ export interface SuperAdminAuthContext {
   fullName: string;
 }
 
+export interface SessionProfileContext {
+  user: {
+    id: string;
+    fullName: string;
+    email: string | null;
+    phone: string | null;
+    platformRole: PlatformRole;
+    role: UserRole | null;
+    lastLoginAt: Date | null;
+    createdAt: Date;
+  };
+  gym: ReturnType<typeof formatGymSummary> | null;
+}
+
 declare global {
   namespace Express {
     interface Request {
       auth?: AuthContext;
       superAdmin?: SuperAdminAuthContext;
+      sessionProfile?: SessionProfileContext;
     }
   }
 }

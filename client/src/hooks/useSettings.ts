@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   ChangePasswordInput,
   UpdateGymProfileInput,
@@ -111,6 +111,7 @@ export function useAuditLogs(params: {
 }) {
   return useQuery({
     queryKey: ['audit', params],
+    placeholderData: keepPreviousData,
     queryFn: async () => {
       const sp = new URLSearchParams();
       Object.entries(params).forEach(([k, v]) => {

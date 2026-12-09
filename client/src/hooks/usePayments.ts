@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   PaymentQueryInput,
   RecordPaymentInput,
@@ -89,6 +89,7 @@ function toQueryString(params: Partial<PaymentQueryInput>): string {
 export function usePayments(query: Partial<PaymentQueryInput>) {
   return useQuery({
     queryKey: ['payments', query],
+    placeholderData: keepPreviousData,
     queryFn: async () => {
       const res = await apiRequest<{ items: PaymentDto[]; summary: PaymentSummaryDto }>(
         `/payments${toQueryString(query)}`,

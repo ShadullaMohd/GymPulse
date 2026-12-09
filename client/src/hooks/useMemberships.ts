@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   AssignMembershipInput,
   CancelMembershipInput,
@@ -29,6 +29,7 @@ function toQueryString(params: Partial<MembershipQueryInput>): string {
 export function useMemberships(query: Partial<MembershipQueryInput>) {
   return useQuery({
     queryKey: ['memberships', query],
+    placeholderData: keepPreviousData,
     queryFn: async () => {
       const res = await apiRequest<MembershipListResponse>(`/memberships${toQueryString(query)}`);
       return { ...res.data, meta: res.meta };

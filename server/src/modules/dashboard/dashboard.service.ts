@@ -14,7 +14,6 @@ import {
 import { prisma } from '../../config/prisma.js';
 import {
   resolveDatePresetRange,
-  utcToZonedCalendarDate,
   zonedRangeToUtc,
 } from '../../utils/timezoneRange.js';
 import {
@@ -52,51 +51,58 @@ export async function getDashboardSummary(
   const monthBounds = zonedRangeToUtc(monthStartIso, todayIso, timezone);
 
   const [
-    totalMembers,
-    activeMembers,
-    expiringSoonCount,
-    expiredMembersCount,
-    upcomingCount,
-    noPlanCount,
-    openDuesMemberships,
-    monthPayments,
-    periodPayments,
+    kpiRows,
+    openDuesTop,
+    monthPaymentAgg,
+    periodMethodAgg,
+    periodDailyRows,
     recentRegistrations,
     upcomingExpirationsRaw,
     recentActivities,
     planCountsRaw,
   ] = await Promise.all([
-    prisma.member.count({ where: { gymId, isArchived: false } }),
-    prisma.member.count({
-      where: {
-        gymId,
-        isArchived: false,
-        memberships: { some: { status: { in: ['ACTIVE', 'EXPIRING_SOON'] }, cancelledAt: null } },
-      },
-    }),
-    prisma.membership.count({
-      where: { gymId, member: { isArchived: false }, status: 'EXPIRING_SOON', cancelledAt: null },
-    }),
-    prisma.member.count({
-      where: {
-        gymId,
-        isArchived: false,
-        AND: [
-          { memberships: { some: { status: 'EXPIRED', cancelledAt: null } } },
-          {
-            memberships: {
-              none: { status: { in: ['ACTIVE', 'EXPIRING_SOON', 'UPCOMING'] }, cancelledAt: null },
-            },
-          },
-        ],
-      },
-    }),
-    prisma.membership.count({
-      where: { gymId, member: { isArchived: false }, status: 'UPCOMING', cancelledAt: null },
-    }),
-    prisma.member.count({
-      where: { gymId, isArchived: false, memberships: { none: { cancelledAt: null } } },
-    }),
+    prisma.$queryRaw<
+      Array<{
+        total_members: number;
+        active_members: number;
+        expiring_soon_count: number;
+        expired_members_count: number;
+        upcoming_count: number;
+        no_plan_count: number;
+        pending_payments_amount: number;
+        pending_payments_count: number;
+      }>
+    >`
+      SELECT
+        (SELECT COUNT(*)::int FROM "Member" m WHERE m."gymId" = ${gymId}::uuid AND m."isArchived" = false) AS total_members,
+        (SELECT COUNT(DISTINCT ms."memberId")::int FROM "Membership" ms
+          INNER JOIN "Member" m ON m."id" = ms."memberId"
+          WHERE ms."gymId" = ${gymId}::uuid AND m."isArchived" = false AND ms."cancelledAt" IS NULL
+            AND ms."status" IN ('ACTIVE', 'EXPIRING_SOON')) AS active_members,
+        (SELECT COUNT(*)::int FROM "Membership" ms
+          INNER JOIN "Member" m ON m."id" = ms."memberId"
+          WHERE ms."gymId" = ${gymId}::uuid AND m."isArchived" = false AND ms."cancelledAt" IS NULL
+            AND ms."status" = 'EXPIRING_SOON') AS expiring_soon_count,
+        (SELECT COUNT(*)::int FROM "Member" m
+          WHERE m."gymId" = ${gymId}::uuid AND m."isArchived" = false
+            AND EXISTS (SELECT 1 FROM "Membership" ms WHERE ms."memberId" = m."id" AND ms."cancelledAt" IS NULL AND ms."status" = 'EXPIRED')
+            AND NOT EXISTS (SELECT 1 FROM "Membership" ms WHERE ms."memberId" = m."id" AND ms."cancelledAt" IS NULL AND ms."status" IN ('ACTIVE', 'EXPIRING_SOON', 'UPCOMING'))
+        ) AS expired_members_count,
+        (SELECT COUNT(*)::int FROM "Membership" ms
+          INNER JOIN "Member" m ON m."id" = ms."memberId"
+          WHERE ms."gymId" = ${gymId}::uuid AND m."isArchived" = false AND ms."cancelledAt" IS NULL
+            AND ms."status" = 'UPCOMING') AS upcoming_count,
+        (SELECT COUNT(*)::int FROM "Member" m
+          WHERE m."gymId" = ${gymId}::uuid AND m."isArchived" = false
+            AND NOT EXISTS (SELECT 1 FROM "Membership" ms WHERE ms."memberId" = m."id" AND ms."cancelledAt" IS NULL)
+        ) AS no_plan_count,
+        (SELECT COALESCE(SUM(GREATEST(ms."finalAmount" - ms."paidAmount", 0)), 0)::float8 FROM "Membership" ms
+          WHERE ms."gymId" = ${gymId}::uuid AND ms."cancelledAt" IS NULL
+            AND ms."paymentStatus" IN ('UNPAID', 'PARTIAL') AND (ms."finalAmount" - ms."paidAmount") > 0) AS pending_payments_amount,
+        (SELECT COUNT(*)::int FROM "Membership" ms
+          WHERE ms."gymId" = ${gymId}::uuid AND ms."cancelledAt" IS NULL
+            AND ms."paymentStatus" IN ('UNPAID', 'PARTIAL') AND (ms."finalAmount" - ms."paidAmount") > 0) AS pending_payments_count
+    `,
     prisma.membership.findMany({
       where: {
         gymId,
@@ -107,24 +113,39 @@ export async function getDashboardSummary(
         member: { select: { id: true, memberCode: true, fullName: true, phone: true } },
       },
       orderBy: { createdAt: 'desc' },
+      take: 12,
     }),
-    prisma.payment.findMany({
+    prisma.payment.groupBy({
+      by: ['type'],
       where: {
         gymId,
         status: 'COMPLETED',
         paymentDate: { gte: monthBounds.startUtc, lt: monthBounds.endExclusiveUtc },
       },
-      select: { type: true, amount: true },
+      _sum: { amount: true },
     }),
-    prisma.payment.findMany({
+    prisma.payment.groupBy({
+      by: ['paymentMethod', 'type'],
       where: {
         gymId,
         status: 'COMPLETED',
         paymentDate: { gte: startUtc, lt: endExclusiveUtc },
       },
-      select: { type: true, amount: true, paymentDate: true, paymentMethod: true },
-      orderBy: { paymentDate: 'asc' },
+      _sum: { amount: true },
     }),
+    prisma.$queryRaw<Array<{ day_iso: string; type: string; total_amount: number }>>`
+      SELECT
+        TO_CHAR((("paymentDate" AT TIME ZONE 'UTC') AT TIME ZONE ${timezone})::date, 'YYYY-MM-DD') AS day_iso,
+        "type"::text AS type,
+        COALESCE(SUM("amount"), 0)::float8 AS total_amount
+      FROM "Payment"
+      WHERE "gymId" = ${gymId}::uuid
+        AND "status" = 'COMPLETED'
+        AND "paymentDate" >= ${startUtc}
+        AND "paymentDate" < ${endExclusiveUtc}
+      GROUP BY 1, 2
+      ORDER BY 1 ASC
+    `,
     prisma.member.findMany({
       where: { gymId, isArchived: false },
       include: {
@@ -164,10 +185,30 @@ export async function getDashboardSummary(
     }),
   ]);
 
+  const kpi = kpiRows[0] ?? {
+    total_members: 0,
+    active_members: 0,
+    expiring_soon_count: 0,
+    expired_members_count: 0,
+    upcoming_count: 0,
+    no_plan_count: 0,
+    pending_payments_amount: 0,
+    pending_payments_count: 0,
+  };
+
+  const totalMembers = Number(kpi.total_members);
+  const activeMembers = Number(kpi.active_members);
+  const expiringSoonCount = Number(kpi.expiring_soon_count);
+  const expiredMembersCount = Number(kpi.expired_members_count);
+  const upcomingCount = Number(kpi.upcoming_count);
+  const noPlanCount = Number(kpi.no_plan_count);
+  const pendingPaymentsAmount = roundMoney(Number(kpi.pending_payments_amount));
+  const pendingPaymentsCount = Number(kpi.pending_payments_count);
+
   let monthlyRevenue = 0;
-  for (const p of monthPayments) {
-    const amt = toNumberMoney(p.amount);
-    monthlyRevenue = roundMoney(monthlyRevenue + (p.type === 'REFUND' ? -amt : amt));
+  for (const row of monthPaymentAgg) {
+    const amt = toNumberMoney(row._sum.amount);
+    monthlyRevenue = roundMoney(monthlyRevenue + (row.type === 'REFUND' ? -amt : amt));
   }
 
   let periodRevenue = 0;
@@ -179,27 +220,29 @@ export async function getDashboardSummary(
   }
 
   const methodTotals: Record<string, number> = {};
-  for (const p of periodPayments) {
-    const amt = toNumberMoney(p.amount);
-    const signed = p.type === 'REFUND' ? -amt : amt;
+  for (const row of periodMethodAgg) {
+    const amt = toNumberMoney(row._sum.amount);
+    if (row.type === 'PAYMENT' && amt > 0) {
+      methodTotals[row.paymentMethod] = roundMoney((methodTotals[row.paymentMethod] ?? 0) + amt);
+    }
+  }
+
+  for (const row of periodDailyRows) {
+    const amt = roundMoney(Number(row.total_amount));
+    const signed = row.type === 'REFUND' ? -amt : amt;
     periodRevenue = roundMoney(periodRevenue + signed);
 
-    if (p.type === 'PAYMENT') {
-      methodTotals[p.paymentMethod] = roundMoney((methodTotals[p.paymentMethod] ?? 0) + amt);
-    }
-
-    const dayIso = utcToZonedCalendarDate(p.paymentDate, timezone);
-    const bucket = dailyBuckets.get(dayIso) ?? { revenue: 0, collections: 0, refunds: 0 };
+    const bucket = dailyBuckets.get(row.day_iso) ?? { revenue: 0, collections: 0, refunds: 0 };
     bucket.revenue = roundMoney(bucket.revenue + signed);
-    if (p.type === 'REFUND') {
+    if (row.type === 'REFUND') {
       bucket.refunds = roundMoney(bucket.refunds + amt);
     } else {
       bucket.collections = roundMoney(bucket.collections + amt);
     }
-    dailyBuckets.set(dayIso, bucket);
+    dailyBuckets.set(row.day_iso, bucket);
   }
 
-  const pendingPaymentsList = openDuesMemberships
+  const pendingPaymentsList = openDuesTop
     .map((m) => {
       const finalAmount = toNumberMoney(m.finalAmount);
       const paidAmount = toNumberMoney(m.paidAmount);
@@ -217,12 +260,8 @@ export async function getDashboardSummary(
         paymentStatus: m.paymentStatus,
       };
     })
-    .filter((m) => m.outstandingBalance > 0);
-
-  const pendingPaymentsAmount = pendingPaymentsList.reduce(
-    (sum, item) => roundMoney(sum + item.outstandingBalance),
-    0,
-  );
+    .filter((m) => m.outstandingBalance > 0)
+    .slice(0, 6);
 
   // Membership distribution strictly per active/non-archived member category
   const activeOnlyCount = Math.max(0, activeMembers - expiringSoonCount);
@@ -240,7 +279,7 @@ export async function getDashboardSummary(
       expiringSoon: expiringSoonCount,
       expiredMembers: expiredMembersCount,
       pendingPaymentsAmount,
-      pendingPaymentsCount: pendingPaymentsList.length,
+      pendingPaymentsCount,
       monthlyRevenue,
       periodRevenue,
     },
@@ -287,7 +326,7 @@ export async function getDashboardSummary(
       ...formatMembershipView(m, todayIso, expiryThresholdDays),
       member: m.member,
     })),
-    pendingPayments: pendingPaymentsList.slice(0, 6),
+    pendingPayments: pendingPaymentsList,
     recentActivities: recentActivities.map((a) => ({
       id: a.id,
       action: a.action,

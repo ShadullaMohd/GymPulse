@@ -32,7 +32,7 @@ function syncDocumentTheme(next: ThemeMode) {
   document.documentElement.style.colorScheme = next;
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) {
-    meta.setAttribute('content', next === 'dark' ? '#0b111c' : '#ffffff');
+    meta.setAttribute('content', next === 'dark' ? '#0a0a0c' : '#faf8f4');
   }
 }
 

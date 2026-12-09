@@ -22,6 +22,7 @@ import { recordAuditLog } from '../audit/audit.service.js';
 import { appendPaymentLedgerTx } from '../payments/paymentLedger.js';
 import {
   formatMembershipView,
+  invalidateGymReconcileCache,
   reconcileGymMembershipStatuses,
 } from './memberships.domain.js';
 
@@ -264,6 +265,7 @@ export async function assignMembership(ctx: GymRuntime, input: AssignMembershipI
     });
   });
 
+  invalidateGymReconcileCache(ctx.gymId);
   return formatMembershipView(created, todayIso, ctx.expiryThresholdDays);
 }
 
@@ -417,6 +419,7 @@ export async function renewMembership(
     });
   });
 
+  invalidateGymReconcileCache(ctx.gymId);
   return formatMembershipView(renewed, todayIso, ctx.expiryThresholdDays);
 }
 
@@ -477,6 +480,7 @@ export async function extendMembership(
     return row;
   });
 
+  invalidateGymReconcileCache(ctx.gymId);
   return formatMembershipView(updated, todayIso, ctx.expiryThresholdDays);
 }
 
@@ -602,6 +606,7 @@ export async function upgradeMembership(
     });
   });
 
+  invalidateGymReconcileCache(ctx.gymId);
   return formatMembershipView(upgraded, todayIso, ctx.expiryThresholdDays);
 }
 
@@ -643,6 +648,7 @@ export async function cancelMembership(
     return row;
   });
 
+  invalidateGymReconcileCache(ctx.gymId);
   return formatMembershipView(
     updated,
     getTodayInTimezone(ctx.timezone),

@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Navigate, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { Download, LogOut, Moon, Sun } from 'lucide-react';
+import { preloadRouteChunk } from '@/routes/routeLoaders';
 import { useAuth } from '@/contexts/AuthContext';
 import { usePwa } from '@/contexts/PwaContext';
 import { useTheme } from '@/contexts/ThemeContext';
@@ -20,6 +21,27 @@ export function AppShell() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const location = useLocation();
+
+  useEffect(() => {
+    if (!isAuthenticated || isSuperAdmin) return;
+    const warmRoutes = () => {
+      preloadRouteChunk('/');
+      preloadRouteChunk('/members');
+      preloadRouteChunk('/expiries');
+      preloadRouteChunk('/plans');
+      preloadRouteChunk('/payments');
+    };
+    const w = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof w.requestIdleCallback === 'function') {
+      const id = w.requestIdleCallback(warmRoutes, { timeout: 1500 });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(warmRoutes, 400);
+    return () => window.clearTimeout(timer);
+  }, [isAuthenticated, isSuperAdmin]);
 
   if (isLoading) {
     return (

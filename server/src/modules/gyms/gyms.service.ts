@@ -5,10 +5,14 @@ import {
   type UpdateGymProfileInput,
 } from '@fitledger/shared';
 import { prisma } from '../../config/prisma.js';
+import { invalidateAuthGymCache } from '../../middleware/auth.js';
 import { NotFoundError } from '../../utils/errors.js';
 import { formatGymSummary } from '../auth/auth.service.js';
 import { recordAuditLog } from '../audit/audit.service.js';
-import { reconcileGymMembershipStatuses } from '../memberships/memberships.domain.js';
+import {
+  invalidateGymReconcileCache,
+  reconcileGymMembershipStatuses,
+} from '../memberships/memberships.domain.js';
 
 export async function getCurrentGym(gymId: string) {
   const gym = await prisma.gym.findUnique({ where: { id: gymId } });
@@ -61,6 +65,8 @@ export async function updateCurrentGym(
     return row;
   });
 
+  invalidateAuthGymCache(gymId);
+  invalidateGymReconcileCache(gymId);
   return formatGymSummary(updated);
 }
 
@@ -94,6 +100,7 @@ export async function setGymLogo(
     entityId: gymId,
   });
 
+  invalidateAuthGymCache(gymId);
   return formatGymSummary(updated);
 }
 

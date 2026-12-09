@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fitledger-app-v1';
+const CACHE_NAME = 'gympulse-app-v2';
 const APP_SHELL_URLS = [
   '/',
   '/manifest.webmanifest',

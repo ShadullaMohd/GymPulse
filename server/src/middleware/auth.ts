@@ -10,6 +10,7 @@ import { env } from '../config/env.js';
 import { prisma } from '../config/prisma.js';
 import { generateRandomToken } from '../utils/crypto.js';
 import { ForbiddenError, UnauthorizedError } from '../utils/errors.js';
+import { formatGymSummary } from '../utils/gymSummary.js';
 
 export const ACCESS_COOKIE_NAME = 'fitledger_access';
 export const REFRESH_COOKIE_NAME = 'fitledger_refresh';
@@ -21,6 +22,62 @@ export interface AccessTokenPayload {
   gymId: string | null;
   role: UserRole | null;
   sessionId: string;
+}
+
+interface ResolvedSession {
+  id: string;
+  userId: string;
+  activeGymId: string | null;
+  expiresAt: Date;
+  user: {
+    id: string;
+    email: string | null;
+    phone: string | null;
+    fullName: string;
+    platformRole: PlatformRole;
+    isActive: boolean;
+    lastLoginAt: Date | null;
+    createdAt: Date;
+  };
+  activeGym: (ReturnType<typeof formatGymSummary> & {
+    gymUsers: Array<{ role: UserRole; isActive: boolean }>;
+  }) | null;
+}
+
+interface CachedSessionEntry {
+  data: ResolvedSession;
+  cachedAtMs: number;
+}
+
+const SESSION_CACHE_TTL_MS = 20_000;
+const SESSION_CACHE_MAX_SIZE = 500;
+const sessionCache = new Map<string, CachedSessionEntry>();
+
+export function invalidateAuthSessionCache(sessionId?: string | null): void {
+  if (!sessionId) return;
+  sessionCache.delete(sessionId);
+}
+
+export function invalidateAuthUserCache(userId?: string | null): void {
+  if (!userId) return;
+  for (const [key, entry] of sessionCache.entries()) {
+    if (entry.data.userId === userId) {
+      sessionCache.delete(key);
+    }
+  }
+}
+
+export function invalidateAuthGymCache(gymId?: string | null): void {
+  if (!gymId) return;
+  for (const [key, entry] of sessionCache.entries()) {
+    if (entry.data.activeGymId === gymId) {
+      sessionCache.delete(key);
+    }
+  }
+}
+
+export function clearAuthCache(): void {
+  sessionCache.clear();
 }
 
 export function signAccessToken(payload: AccessTokenPayload): string {
@@ -77,7 +134,16 @@ export function clearAuthCookies(res: Response): void {
   res.clearCookie(CSRF_COOKIE_NAME, { httpOnly: false, secure, sameSite: 'lax', path: '/' });
 }
 
-async function resolveActiveSession(req: Request) {
+function cacheSessionEntry(sessionId: string, entry: ResolvedSession): void {
+  if (env.isTest) return;
+  if (sessionCache.size >= SESSION_CACHE_MAX_SIZE) {
+    const oldestKey = sessionCache.keys().next().value;
+    if (oldestKey) sessionCache.delete(oldestKey);
+  }
+  sessionCache.set(sessionId, { data: entry, cachedAtMs: Date.now() });
+}
+
+async function resolveActiveSession(req: Request): Promise<ResolvedSession> {
   const token = req.cookies?.[ACCESS_COOKIE_NAME] as string | undefined;
   if (!token) {
     throw new UnauthorizedError('Authentication required');
@@ -88,6 +154,20 @@ async function resolveActiveSession(req: Request) {
     decoded = jwt.verify(token, env.JWT_ACCESS_SECRET) as AccessTokenPayload;
   } catch {
     throw new UnauthorizedError('Session expired or invalid');
+  }
+
+  const nowMs = Date.now();
+  if (!env.isTest) {
+    const cached = sessionCache.get(decoded.sessionId);
+    if (
+      cached &&
+      nowMs - cached.cachedAtMs < SESSION_CACHE_TTL_MS &&
+      cached.data.userId === decoded.sub &&
+      cached.data.expiresAt.getTime() > nowMs &&
+      cached.data.user.isActive
+    ) {
+      return cached.data;
+    }
   }
 
   const session = await prisma.authSession.findFirst({
@@ -106,27 +186,83 @@ async function resolveActiveSession(req: Request) {
           fullName: true,
           platformRole: true,
           isActive: true,
+          lastLoginAt: true,
+          createdAt: true,
         },
       },
       activeGym: {
-        select: {
-          id: true,
-          name: true,
-          timezone: true,
-          currency: true,
-          expiryThresholdDays: true,
-          enabledFeatures: true,
-          isActive: true,
+        include: {
+          gymUsers: {
+            where: { userId: decoded.sub },
+            select: { role: true, isActive: true },
+            take: 1,
+          },
         },
       },
     },
   });
 
   if (!session || !session.user.isActive) {
+    sessionCache.delete(decoded.sessionId);
     throw new UnauthorizedError('Session is no longer valid');
   }
 
-  return session;
+  const resolved: ResolvedSession = {
+    id: session.id,
+    userId: session.userId,
+    activeGymId: session.activeGymId,
+    expiresAt: session.expiresAt,
+    user: session.user,
+    activeGym: session.activeGym
+      ? {
+          ...formatGymSummary(session.activeGym),
+          gymUsers: session.activeGym.gymUsers,
+        }
+      : null,
+  };
+
+  cacheSessionEntry(decoded.sessionId, resolved);
+  return resolved;
+}
+
+function attachTenantAuth(req: Request, session: ResolvedSession): void {
+  const activeGym = session.activeGym!;
+  const membership = activeGym.gymUsers[0];
+  if (!membership || !membership.isActive) {
+    sessionCache.delete(session.id);
+    throw new UnauthorizedError('Gym access has been revoked');
+  }
+
+  req.auth = {
+    userId: session.userId,
+    platformRole: session.user.platformRole,
+    gymId: activeGym.id,
+    role: membership.role,
+    sessionId: session.id,
+    email: session.user.email,
+    phone: session.user.phone,
+    fullName: session.user.fullName,
+    gymName: activeGym.name,
+    timezone: activeGym.timezone,
+    currency: activeGym.currency,
+    expiryThresholdDays: activeGym.expiryThresholdDays,
+    enabledFeatures: normalizeGymFeatures(activeGym.enabledFeatures),
+  };
+
+  const { gymUsers: _ignoredMembership, ...gymSummary } = activeGym;
+  req.sessionProfile = {
+    user: {
+      id: session.user.id,
+      fullName: session.user.fullName,
+      email: session.user.email,
+      phone: session.user.phone,
+      platformRole: session.user.platformRole,
+      role: membership.role,
+      lastLoginAt: session.user.lastLoginAt,
+      createdAt: session.user.createdAt,
+    },
+    gym: gymSummary,
+  };
 }
 
 export async function requireSession(req: Request, _res: Response, next: NextFunction): Promise<void> {
@@ -142,6 +278,19 @@ export async function requireSession(req: Request, _res: Response, next: NextFun
         phone: session.user.phone,
         fullName: session.user.fullName,
       };
+      req.sessionProfile = {
+        user: {
+          id: session.user.id,
+          fullName: session.user.fullName,
+          email: session.user.email,
+          phone: session.user.phone,
+          platformRole: session.user.platformRole,
+          role: null,
+          lastLoginAt: session.user.lastLoginAt,
+          createdAt: session.user.createdAt,
+        },
+        gym: null,
+      };
       next();
       return;
     }
@@ -150,36 +299,7 @@ export async function requireSession(req: Request, _res: Response, next: NextFun
       throw new UnauthorizedError('Gym workspace is disabled or unavailable');
     }
 
-    const membership = await prisma.gymUser.findUnique({
-      where: {
-        gymId_userId: {
-          gymId: session.activeGym.id,
-          userId: session.userId,
-        },
-      },
-      select: { role: true, isActive: true },
-    });
-
-    if (!membership || !membership.isActive) {
-      throw new UnauthorizedError('Gym access has been revoked');
-    }
-
-    req.auth = {
-      userId: session.userId,
-      platformRole: session.user.platformRole,
-      gymId: session.activeGym.id,
-      role: membership.role,
-      sessionId: session.id,
-      email: session.user.email,
-      phone: session.user.phone,
-      fullName: session.user.fullName,
-      gymName: session.activeGym.name,
-      timezone: session.activeGym.timezone,
-      currency: session.activeGym.currency,
-      expiryThresholdDays: session.activeGym.expiryThresholdDays,
-      enabledFeatures: normalizeGymFeatures(session.activeGym.enabledFeatures),
-    };
-
+    attachTenantAuth(req, session);
     next();
   } catch (err) {
     next(err);
@@ -198,36 +318,7 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
       throw new UnauthorizedError('Your gym workspace has been disabled by the administrator');
     }
 
-    const membership = await prisma.gymUser.findUnique({
-      where: {
-        gymId_userId: {
-          gymId: session.activeGym.id,
-          userId: session.userId,
-        },
-      },
-      select: { role: true, isActive: true },
-    });
-
-    if (!membership || !membership.isActive) {
-      throw new UnauthorizedError('Gym access has been revoked');
-    }
-
-    req.auth = {
-      userId: session.userId,
-      platformRole: session.user.platformRole,
-      gymId: session.activeGym.id,
-      role: membership.role,
-      sessionId: session.id,
-      email: session.user.email,
-      phone: session.user.phone,
-      fullName: session.user.fullName,
-      gymName: session.activeGym.name,
-      timezone: session.activeGym.timezone,
-      currency: session.activeGym.currency,
-      expiryThresholdDays: session.activeGym.expiryThresholdDays,
-      enabledFeatures: normalizeGymFeatures(session.activeGym.enabledFeatures),
-    };
-
+    attachTenantAuth(req, session);
     next();
   } catch (err) {
     next(err);

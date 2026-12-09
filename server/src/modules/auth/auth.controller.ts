@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { env } from '../../config/env.js';
 import {
   clearAuthCookies,
   CSRF_COOKIE_NAME,
@@ -75,13 +76,15 @@ export async function resetPassword(req: Request, res: Response) {
 export async function me(req: Request, res: Response) {
   const userId = req.superAdmin?.userId ?? req.auth!.userId;
   const gymId = req.superAdmin ? null : req.auth!.gymId;
-  const profile = await authService.getAuthenticatedProfile(userId, gymId);
+  const profile =
+    req.sessionProfile ?? (await authService.getAuthenticatedProfile(userId, gymId));
 
   let csrfToken = req.cookies?.[CSRF_COOKIE_NAME] as string | undefined;
   if (!csrfToken) {
     csrfToken = generateRandomToken(24);
     res.cookie(CSRF_COOKIE_NAME, csrfToken, {
       httpOnly: false,
+      secure: env.COOKIE_SECURE,
       sameSite: 'lax',
       path: '/',
     });

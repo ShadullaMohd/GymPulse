@@ -168,10 +168,10 @@ export function MemberDetailPage() {
                   <img
                     src={member.profilePhotoUrl}
                     alt={member.fullName}
-                    className="h-16 w-16 rounded-full object-cover border border-line"
+                    className="h-16 w-16 rounded-full object-cover border border-brand-soft-border ring-2 ring-brand/25"
                   />
                 ) : (
-                  <div className="flex h-16 w-16 items-center justify-center rounded-full bg-brand-soft text-lg font-semibold text-brand-soft-fg">
+                  <div className="flex h-16 w-16 items-center justify-center rounded-full border border-brand-soft-border bg-brand-soft font-display text-lg font-bold text-brand-soft-fg ring-2 ring-brand/20">
                     {getInitials(member.fullName)}
                   </div>
                 )}
@@ -306,6 +306,40 @@ export function MemberDetailPage() {
                     </p>
                   </div>
                 </div>
+
+                {currentMembership.finalAmount > 0 ? (
+                  <div className="space-y-1.5 rounded-xl border border-line bg-surface-subtle p-3">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-medium text-ink-muted">Payment Settlement</span>
+                      <span className="font-semibold text-ink tabular-nums">
+                        {Math.min(
+                          100,
+                          Math.round(
+                            (currentMembership.paidAmount / currentMembership.finalAmount) * 100,
+                          ),
+                        )}
+                        % settled
+                      </span>
+                    </div>
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-line">
+                      <div
+                        className="h-full rounded-full bg-brand transition-all duration-300"
+                        style={{
+                          width: `${Math.min(
+                            100,
+                            Math.max(
+                              0,
+                              Math.round(
+                                (currentMembership.paidAmount / currentMembership.finalAmount) *
+                                  100,
+                              ),
+                            ),
+                          )}%`,
+                        }}
+                      />
+                    </div>
+                  </div>
+                ) : null}
 
                 {!member.isArchived ? (
                   <div className="flex flex-wrap items-center gap-2 border-t border-line-subtle pt-4">

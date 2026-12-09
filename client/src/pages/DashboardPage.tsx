@@ -56,15 +56,17 @@ export function DashboardPage() {
   const [customFrom, setCustomFrom] = useState('');
   const [customTo, setCustomTo] = useState('');
 
-  const chartAccent = isDark ? '#60A5FA' : '#17243A';
-  const chartGrid = isDark ? '#1E293B' : '#F3F4F6';
-  const chartTick = isDark ? '#94A3B8' : '#6B7280';
+  const chartAccent = isDark ? '#E2C26B' : '#B88A1E';
+  const chartSecondary = isDark ? '#D48B54' : '#1C1917';
+  const chartGrid = isDark ? '#23232A' : '#EAE4D8';
+  const chartTick = isDark ? '#A1A1AA' : '#666159';
   const chartTooltipStyle = {
-    borderRadius: '8px',
-    border: isDark ? '1px solid #23324D' : '1px solid #E5E7EB',
-    backgroundColor: isDark ? '#111A2B' : '#FFFFFF',
-    color: isDark ? '#F1F5F9' : '#111827',
+    borderRadius: '12px',
+    border: isDark ? '1px solid #27272E' : '1px solid #E4DFD3',
+    backgroundColor: isDark ? '#121215' : '#FFFFFF',
+    color: isDark ? '#FAFAFA' : '#161513',
     fontSize: '12px',
+    boxShadow: isDark ? '0 10px 30px rgba(0,0,0,0.55)' : '0 8px 20px rgba(22,21,19,0.08)',
   };
 
   const { data, isLoading, isError, refetch } = useDashboard({
@@ -219,6 +221,16 @@ export function DashboardPage() {
                   <div className="h-64 w-full">
                     <ResponsiveContainer width="100%" height="100%">
                       <AreaChart data={data.revenueAnalytics.series}>
+                        <defs>
+                          <linearGradient id="gpRevenueFill" x1="0" y1="0" x2="0" y2="1">
+                            <stop
+                              offset="0%"
+                              stopColor={chartAccent}
+                              stopOpacity={isDark ? 0.34 : 0.22}
+                            />
+                            <stop offset="100%" stopColor={chartAccent} stopOpacity={0.02} />
+                          </linearGradient>
+                        </defs>
                         <CartesianGrid strokeDasharray="3 3" stroke={chartGrid} vertical={false} />
                         <XAxis
                           dataKey="label"
@@ -244,9 +256,8 @@ export function DashboardPage() {
                           type="monotone"
                           dataKey="revenue"
                           stroke={chartAccent}
-                          strokeWidth={2}
-                          fill={chartAccent}
-                          fillOpacity={isDark ? 0.16 : 0.08}
+                          strokeWidth={2.5}
+                          fill="url(#gpRevenueFill)"
                         />
                       </AreaChart>
                     </ResponsiveContainer>
@@ -291,7 +302,12 @@ export function DashboardPage() {
                         tickLine={false}
                       />
                       <Tooltip contentStyle={chartTooltipStyle} />
-                      <Bar dataKey="count" fill={chartAccent} radius={[0, 4, 4, 0]} barSize={18} />
+                      <Bar
+                        dataKey="count"
+                        fill={chartSecondary}
+                        radius={[0, 6, 6, 0]}
+                        barSize={18}
+                      />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>

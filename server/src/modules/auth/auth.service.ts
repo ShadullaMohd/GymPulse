@@ -2,7 +2,6 @@ import type { Prisma } from '@prisma/client';
 import {
   approxDaysFromDuration,
   DEFAULT_GYM_FEATURES,
-  normalizeGymFeatures,
   normalizeIndianPhone,
   type ForgotPasswordInput,
   type GymFeatureFlags,
@@ -14,7 +13,12 @@ import {
 import { env } from '../../config/env.js';
 import { logger } from '../../config/logger.js';
 import { prisma } from '../../config/prisma.js';
-import { signAccessToken } from '../../middleware/auth.js';
+import {
+  clearAuthCache,
+  invalidateAuthSessionCache,
+  invalidateAuthUserCache,
+  signAccessToken,
+} from '../../middleware/auth.js';
 import { emailService } from '../../services/email.service.js';
 import {
   generateRandomToken,
@@ -23,6 +27,7 @@ import {
   verifyPassword,
 } from '../../utils/crypto.js';
 import { BadRequestError, UnauthorizedError } from '../../utils/errors.js';
+import { formatGymSummary } from '../../utils/gymSummary.js';
 import { recordAuditLog } from '../audit/audit.service.js';
 
 export interface RequestMeta {
@@ -348,6 +353,8 @@ export async function refreshAuthSession(rawRefreshToken: string | undefined) {
     throw new UnauthorizedError('Refresh session expired');
   }
 
+  invalidateAuthSessionCache(session.id);
+
   const nextRefreshToken = generateRandomToken(32);
   const nextRefreshHash = sha256(nextRefreshToken);
 
@@ -433,6 +440,7 @@ export async function refreshAuthSession(rawRefreshToken: string | undefined) {
 
 export async function logoutSession(sessionId: string | undefined, rawRefreshToken?: string) {
   if (sessionId) {
+    invalidateAuthSessionCache(sessionId);
     await prisma.authSession.updateMany({
       where: { id: sessionId, revokedAt: null },
       data: { revokedAt: new Date() },
@@ -440,6 +448,7 @@ export async function logoutSession(sessionId: string | undefined, rawRefreshTok
     return;
   }
   if (rawRefreshToken) {
+    clearAuthCache();
     await prisma.authSession.updateMany({
       where: { refreshTokenHash: sha256(rawRefreshToken), revokedAt: null },
       data: { revokedAt: new Date() },
@@ -535,6 +544,8 @@ export async function resetUserPassword(input: ResetPasswordInput, meta: Request
       tx,
     });
   });
+
+  invalidateAuthUserCache(record.userId);
 }
 
 export async function getAuthenticatedProfile(userId: string, gymId: string | null) {
@@ -620,52 +631,4 @@ export async function bootstrapSuperAdminIfConfigured(): Promise<void> {
   logger.info({ email, phone }, 'Bootstrapped Super Admin account from environment');
 }
 
-export function formatGymSummary(gym: {
-  id: string;
-  name: string;
-  slug: string;
-  tagline: string | null;
-  logoUrl: string | null;
-  phone: string | null;
-  email: string | null;
-  addressLine1: string | null;
-  addressLine2: string | null;
-  city: string | null;
-  state: string | null;
-  postalCode: string | null;
-  country: string;
-  gstNumber: string | null;
-  timezone: string;
-  currency: string;
-  expiryThresholdDays: number;
-  subscriptionTier: string;
-  subscriptionStatus: string;
-  subscriptionExpiresAt: Date | null;
-  enabledFeatures: unknown;
-  isActive: boolean;
-}) {
-  return {
-    id: gym.id,
-    name: gym.name,
-    slug: gym.slug,
-    tagline: gym.tagline,
-    logoUrl: gym.logoUrl,
-    phone: gym.phone,
-    email: gym.email,
-    addressLine1: gym.addressLine1,
-    addressLine2: gym.addressLine2,
-    city: gym.city,
-    state: gym.state,
-    postalCode: gym.postalCode,
-    country: gym.country,
-    gstNumber: gym.gstNumber,
-    timezone: gym.timezone,
-    currency: gym.currency,
-    expiryThresholdDays: gym.expiryThresholdDays,
-    subscriptionTier: gym.subscriptionTier,
-    subscriptionStatus: gym.subscriptionStatus,
-    subscriptionExpiresAt: gym.subscriptionExpiresAt,
-    enabledFeatures: normalizeGymFeatures(gym.enabledFeatures),
-    isActive: gym.isActive,
-  };
-}
+export { formatGymSummary };

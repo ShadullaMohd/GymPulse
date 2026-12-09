@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   UpdateWhatsAppConfigInput,
   WhatsAppLogsQueryInput,
@@ -93,6 +93,7 @@ export function useSendManualWhatsAppReminder() {
 export function useWhatsAppLogs(query: Partial<WhatsAppLogsQueryInput>) {
   return useQuery({
     queryKey: ['whatsapp', 'logs', query],
+    placeholderData: keepPreviousData,
     queryFn: async () => {
       const sp = new URLSearchParams();
       Object.entries(query).forEach(([k, v]) => {

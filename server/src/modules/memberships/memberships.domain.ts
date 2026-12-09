@@ -7,9 +7,18 @@ import {
   getTodayInTimezone,
   roundMoney,
   toNumberMoney,
-  toUtcMidnightDate,
 } from '@fitledger/shared';
+import { env } from '../../config/env.js';
 import { prisma } from '../../config/prisma.js';
+
+const RECONCILE_CACHE_TTL_MS = 60_000;
+const RECONCILE_CACHE_MAX_SIZE = 1000;
+const reconcileCache = new Map<string, { signature: string; checkedAtMs: number }>();
+
+export function invalidateGymReconcileCache(gymId?: string | null): void {
+  if (!gymId) return;
+  reconcileCache.delete(gymId);
+}
 
 export async function reconcileGymMembershipStatuses(
   gymId: string,
@@ -19,55 +28,53 @@ export async function reconcileGymMembershipStatuses(
 ): Promise<{ todayIso: string; updatedCount: number }> {
   const db = tx ?? prisma;
   const todayIso = getTodayInTimezone(timeZone);
+  const signature = `${todayIso}:${expiryThresholdDays}`;
+  const nowMs = Date.now();
+
+  if (!tx && !env.isTest) {
+    const cached = reconcileCache.get(gymId);
+    if (cached && cached.signature === signature && nowMs - cached.checkedAtMs < RECONCILE_CACHE_TTL_MS) {
+      return { todayIso, updatedCount: 0 };
+    }
+  }
+
   const soonCutoffIso = addDaysToCalendar(todayIso, expiryThresholdDays);
 
-  const todayDate = toUtcMidnightDate(todayIso);
-  const soonCutoffDate = toUtcMidnightDate(soonCutoffIso);
+  const updatedCount = await db.$executeRaw`
+    UPDATE "Membership"
+    SET
+      "status" = (
+        CASE
+          WHEN "startDate" > ${todayIso}::date THEN 'UPCOMING'
+          WHEN "expiryDate" < ${todayIso}::date THEN 'EXPIRED'
+          WHEN "expiryDate" <= ${soonCutoffIso}::date THEN 'EXPIRING_SOON'
+          ELSE 'ACTIVE'
+        END
+      )::"MembershipStatus",
+      "updatedAt" = NOW()
+    WHERE "gymId" = ${gymId}::uuid
+      AND "cancelledAt" IS NULL
+      AND "status"::text IS DISTINCT FROM (
+        CASE
+          WHEN "startDate" > ${todayIso}::date THEN 'UPCOMING'
+          WHEN "expiryDate" < ${todayIso}::date THEN 'EXPIRED'
+          WHEN "expiryDate" <= ${soonCutoffIso}::date THEN 'EXPIRING_SOON'
+          ELSE 'ACTIVE'
+        END
+      )
+  `;
 
-  const [r1, r2, r3, r4] = await Promise.all([
-    db.membership.updateMany({
-      where: {
-        gymId,
-        cancelledAt: null,
-        startDate: { gt: todayDate },
-        status: { not: 'UPCOMING' },
-      },
-      data: { status: 'UPCOMING' },
-    }),
-    db.membership.updateMany({
-      where: {
-        gymId,
-        cancelledAt: null,
-        expiryDate: { lt: todayDate },
-        status: { not: 'EXPIRED' },
-      },
-      data: { status: 'EXPIRED' },
-    }),
-    db.membership.updateMany({
-      where: {
-        gymId,
-        cancelledAt: null,
-        startDate: { lte: todayDate },
-        expiryDate: { gte: todayDate, lte: soonCutoffDate },
-        status: { not: 'EXPIRING_SOON' },
-      },
-      data: { status: 'EXPIRING_SOON' },
-    }),
-    db.membership.updateMany({
-      where: {
-        gymId,
-        cancelledAt: null,
-        startDate: { lte: todayDate },
-        expiryDate: { gt: soonCutoffDate },
-        status: { not: 'ACTIVE' },
-      },
-      data: { status: 'ACTIVE' },
-    }),
-  ]);
+  if (!tx && !env.isTest) {
+    if (reconcileCache.size >= RECONCILE_CACHE_MAX_SIZE) {
+      const oldestKey = reconcileCache.keys().next().value;
+      if (oldestKey) reconcileCache.delete(oldestKey);
+    }
+    reconcileCache.set(gymId, { signature, checkedAtMs: nowMs });
+  }
 
   return {
     todayIso,
-    updatedCount: r1.count + r2.count + r3.count + r4.count,
+    updatedCount: Number(updatedCount),
   };
 }
 

@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import type { DateFilterPreset } from '@fitledger/shared';
 import { apiRequest } from '@/services/apiClient';
 
@@ -84,6 +84,7 @@ export function useDashboard(params: {
 }) {
   return useQuery({
     queryKey: ['dashboard', params],
+    placeholderData: keepPreviousData,
     queryFn: async () => {
       const sp = new URLSearchParams({ preset: params.preset });
       if (params.preset === 'custom' && params.fromDate && params.toDate) {

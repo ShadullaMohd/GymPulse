@@ -18,18 +18,18 @@ test.describe('FitLedger End-to-End Commercial Workflows & Responsive QA', () =>
     await expect(page.locator('html')).toHaveClass(/dark/);
     await expect
       .poll(async () => page.evaluate(() => getComputedStyle(document.body).backgroundColor))
-      .toBe('rgb(11, 17, 28)');
+      .toBe('rgb(10, 10, 12)');
 
     await page.getByRole('button', { name: 'Switch to light mode' }).click();
     await expect(page.locator('html')).not.toHaveClass(/dark/);
     await expect
       .poll(async () => page.evaluate(() => getComputedStyle(document.body).backgroundColor))
-      .toBe('rgb(247, 248, 250)');
+      .toBe('rgb(250, 248, 244)');
     await page.getByRole('button', { name: 'Switch to dark mode' }).click();
     await expect(page.locator('html')).toHaveClass(/dark/);
     await expect
       .poll(async () => page.evaluate(() => getComputedStyle(document.body).backgroundColor))
-      .toBe('rgb(11, 17, 28)');
+      .toBe('rgb(10, 10, 12)');
 
     // 2. Super Admin signs in and provisions a new gym + authorized owner
     await page.fill('#identifier', 'e2e-admin@fitledger.in');

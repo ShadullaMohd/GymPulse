@@ -10,6 +10,13 @@ const config: Config = {
       },
       fontFamily: {
         sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+        display: [
+          '"Plus Jakarta Sans"',
+          'Inter',
+          '-apple-system',
+          'BlinkMacSystemFont',
+          'sans-serif',
+        ],
       },
       colors: {
         canvas: 'var(--fl-canvas)',
@@ -37,6 +44,11 @@ const config: Config = {
           'soft-border': 'var(--fl-primary-soft-border)',
           panel: 'var(--fl-brand-panel)',
         },
+        accent: {
+          DEFAULT: 'var(--fl-accent)',
+          fg: 'var(--fl-accent-fg)',
+        },
+        indigoRoyal: 'var(--fl-indigo)',
         tone: {
           'success-fg': 'var(--fl-success-fg)',
           'success-bg': 'var(--fl-success-bg)',
