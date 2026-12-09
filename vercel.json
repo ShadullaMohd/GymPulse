@@ -6,11 +6,11 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://gympulse-api.onrender.com/api/:path*"
+      "destination": "https://gympulse-api-eqx5.onrender.com/api/:path*"
     },
     {
       "source": "/uploads/:path*",
-      "destination": "https://gympulse-api.onrender.com/uploads/:path*"
+      "destination": "https://gympulse-api-eqx5.onrender.com/uploads/:path*"
     },
     {
       "source": "/((?!api/|uploads/|assets/|icons/|sw\\.js|manifest\\.webmanifest).*)",
