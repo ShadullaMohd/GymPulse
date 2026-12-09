@@ -21,16 +21,17 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",
+    "@playwright/test": "^1.65.2",
     "@types/node": "^22.15.0",
+    "@vitest/coverage-v8": "^3.2.7",
     "concurrently": "^9.1.2",
     "eslint": "^9.39.0",
     "eslint-plugin-react-hooks": "^5.2.0",
     "globals": "^16.0.0",
+    "rollup": "npm:@rollup/wasm-node@^4.70.1",
     "typescript": "^5.8.3",
     "typescript-eslint": "^8.31.0",
-    "vitest": "^3.2.7",
-    "@playwright/test": "^1.65.2",
-    "rollup": "npm:@rollup/wasm-node@^4.70.1"
+    "vitest": "^3.2.7"
   },
   "overrides": {
     "rollup": "$rollup"
