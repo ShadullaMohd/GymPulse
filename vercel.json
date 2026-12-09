@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "installCommand": "npm ci --include=dev --workspace=@fitledger/shared --workspace=@fitledger/client --include-workspace-root",
+  "installCommand": "npm install --include=dev --workspace=@fitledger/shared --workspace=@fitledger/client --include-workspace-root",
   "buildCommand": "npm run build -w shared && npm run build -w client",
   "outputDirectory": "client/dist",
   "rewrites": [

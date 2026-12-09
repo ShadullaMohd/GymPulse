@@ -6,7 +6,7 @@ COPY shared/package.json shared/tsconfig.json ./shared/
 COPY client/package.json client/tsconfig.json ./client/
 COPY server/package.json ./server/
 
-RUN npm ci --workspace=@fitledger/shared --workspace=@fitledger/client --include-workspace-root
+RUN npm install --workspace=@fitledger/shared --workspace=@fitledger/client --include-workspace-root
 
 COPY shared ./shared
 COPY client ./client

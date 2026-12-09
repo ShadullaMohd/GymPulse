@@ -3,7 +3,7 @@ services:
     name: gympulse-api
     runtime: node
     plan: free
-    buildCommand: npm ci --include=dev --workspace=@fitledger/shared --workspace=@fitledger/server --include-workspace-root && npm run build -w shared && npx prisma generate --schema server/prisma/schema.prisma && npm run build -w server
+    buildCommand: npm install --include=dev --workspace=@fitledger/shared --workspace=@fitledger/server --include-workspace-root && npm run build -w shared && npx prisma generate --schema server/prisma/schema.prisma && npm run build -w server
     startCommand: npx prisma migrate deploy --schema server/prisma/schema.prisma && node server/dist/server.js
     healthCheckPath: /api/v1/health
     envVars:

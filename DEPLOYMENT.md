@@ -31,7 +31,7 @@ GymPulse includes [render.yaml](./render.yaml) and [vercel.json](./vercel.json) 
 1. Go to Render Dashboard → **New +** → **Blueprint** (or **Web Service**) and connect `ShadullaMohd/GymPulse`.
 2. If creating manually instead of Blueprint:
    - **Root Directory:** leave empty (`.`)
-   - **Build Command:** `npm ci --include=dev --workspace=@fitledger/shared --workspace=@fitledger/server --include-workspace-root && npm run build -w shared && npx prisma generate --schema server/prisma/schema.prisma && npm run build -w server`
+   - **Build Command:** `npm install --include=dev --workspace=@fitledger/shared --workspace=@fitledger/server --include-workspace-root && npm run build -w shared && npx prisma generate --schema server/prisma/schema.prisma && npm run build -w server`
    - **Start Command:** `npx prisma migrate deploy --schema server/prisma/schema.prisma && node server/dist/server.js`
    - **Health Check Path:** `/api/v1/health`
 3. Set these **Environment Variables** in Render:
