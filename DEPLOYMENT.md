@@ -23,7 +23,35 @@ Set these in a secure `.env` (never committed to Git):
 - `COOKIE_SECURE=true` (required over HTTPS)
 - `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `ENCRYPTION_KEY`
 
-## 3. Deploy with Docker Compose
+## 3. Option A — Free Cloud Deployment (Render + Vercel + Supabase)
+
+GymPulse includes [render.yaml](./render.yaml) and [vercel.json](./vercel.json) so you can run the backend on **Render Free**, the PWA frontend on **Vercel Free**, and PostgreSQL on **Supabase Free**.
+
+### Step 1: Deploy Backend on Render (Free Web Service)
+1. Go to Render Dashboard → **New +** → **Blueprint** (or **Web Service**) and connect `ShadullaMohd/GymPulse`.
+2. If creating manually instead of Blueprint:
+   - **Root Directory:** leave empty (`.`)
+   - **Build Command:** `npm ci --include=dev --workspace=@fitledger/shared --workspace=@fitledger/server --include-workspace-root && npm run build -w shared && npx prisma generate --schema server/prisma/schema.prisma && npm run build -w server`
+   - **Start Command:** `npx prisma migrate deploy --schema server/prisma/schema.prisma && node server/dist/server.js`
+   - **Health Check Path:** `/api/v1/health`
+3. Set these **Environment Variables** in Render:
+   - `NODE_ENV=production`, `PORT=5000`, `APP_NAME=GymPulse`, `COOKIE_SECURE=true`, `SCHEDULER_ENABLED=true`
+   - `DATABASE_URL` = Supabase Session Pooler URI (port `5432`, `%40` URL-encoded in password, `?sslmode=require`)
+   - `DIRECT_URL` = Supabase Direct Connect URI (port `5432`, `%40` URL-encoded in password, `?sslmode=require`)
+   - `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `ENCRYPTION_KEY` (64-hex random secrets)
+   - `SUPER_ADMIN_EMAIL`, `SUPER_ADMIN_PHONE`, `SUPER_ADMIN_PASSWORD` (rotate from dev defaults!)
+   - `CLIENT_URL` & `CORS_ORIGIN` = your Vercel URL (e.g., `https://gympulse.vercel.app`)
+
+### Step 2: Deploy Frontend + PWA on Vercel (Free Hobby)
+1. Update the destination hostname in [vercel.json](./vercel.json) if Render gave your backend a different URL than `https://gympulse-api.onrender.com`, then push to GitHub.
+2. Vercel → **Add New Project** → import `ShadullaMohd/GymPulse`, keep **Root Directory** as `.` (repo root). Vercel automatically detects [vercel.json](./vercel.json), builds `shared` + `client`, serves `client/dist`, and proxies `/api/*` and `/uploads/*` same-origin to Render (keeping `httpOnly` + `SameSite=Lax` auth cookies working across iOS Safari & Android Chrome).
+
+> [!NOTE]
+> **Render Free Tier Behavior:** Free web services sleep after 15 minutes of inactivity (~30–50s cold wake-up) and have an ephemeral local disk (files saved under `server/uploads` reset on redeploy). To keep background expiry/WhatsApp jobs running reliably without sleep delays, configure a free monitor (e.g. UptimeRobot) to ping `https://<your-render-url>/api/v1/health` every 10–14 minutes.
+
+---
+
+## 4. Option B — Deploy with Docker Compose (VPS)
 
 ```bash
 docker compose build
@@ -37,7 +65,7 @@ Verify health:
 curl -fsS https://app.yourgymdomain.in/api/v1/health
 ```
 
-## 4. WhatsApp Business Cloud API Setup
+## 5. WhatsApp Business Cloud API Setup
 1. Create a Meta Developer App with the **WhatsApp** product enabled.
 2. Generate a **Permanent System User Access Token** with `whatsapp_business_messaging` permission.
 3. Approve two message templates in Meta WhatsApp Manager:
@@ -45,7 +73,7 @@ curl -fsS https://app.yourgymdomain.in/api/v1/health
    - `daily_gym_report` (`en`): body parameters `{{1}}` (Gym Name), `{{2}}` (Date), `{{3}}` (Active Members), `{{4}}` (New Registrations), `{{5}}` (Expiring Soon), `{{6}}` (Collected Today), `{{7}}` (Pending Dues).
 4. Enter **Phone Number ID**, **WABA ID**, and **Access Token** in GymPulse → **WhatsApp** → **API & Reminder Settings**. Tokens are encrypted at rest with AES-256-GCM.
 
-## 5. Backup & Disaster Recovery
+## 6. Backup & Disaster Recovery
 
 ### Automated Daily PostgreSQL Backup
 Run daily via cron on the host:

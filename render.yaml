@@ -1,0 +1,43 @@
+services:
+  - type: web
+    name: gympulse-api
+    runtime: node
+    plan: free
+    buildCommand: npm ci --include=dev --workspace=@fitledger/shared --workspace=@fitledger/server --include-workspace-root && npm run build -w shared && npx prisma generate --schema server/prisma/schema.prisma && npm run build -w server
+    startCommand: npx prisma migrate deploy --schema server/prisma/schema.prisma && node server/dist/server.js
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 5000
+      - key: APP_NAME
+        value: GymPulse
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: SCHEDULER_ENABLED
+        value: "true"
+      - key: SCHEDULER_POLL_INTERVAL_MS
+        value: "60000"
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_URL
+        sync: false
+      - key: CLIENT_URL
+        sync: false
+      - key: CORS_ORIGIN
+        sync: false
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: ENCRYPTION_KEY
+        sync: false
+      - key: SUPER_ADMIN_NAME
+        value: GymPulse Super Admin
+      - key: SUPER_ADMIN_EMAIL
+        sync: false
+      - key: SUPER_ADMIN_PHONE
+        sync: false
+      - key: SUPER_ADMIN_PASSWORD
+        sync: false
