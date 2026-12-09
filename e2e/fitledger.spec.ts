@@ -16,8 +16,9 @@ test.describe('FitLedger End-to-End Commercial Workflows & Responsive QA', () =>
     await page.goto('/register');
     await expect(page).toHaveURL(/\/login$/);
     await expect(page.locator('html')).toHaveClass(/dark/);
-    const darkBg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-    expect(darkBg).toBe('rgb(11, 17, 28)');
+    await expect
+      .poll(async () => page.evaluate(() => getComputedStyle(document.body).backgroundColor))
+      .toBe('rgb(11, 17, 28)');
 
     await page.getByRole('button', { name: 'Switch to light mode' }).click();
     await expect(page.locator('html')).not.toHaveClass(/dark/);
