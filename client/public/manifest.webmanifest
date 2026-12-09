@@ -1,0 +1,63 @@
+{
+  "id": "/",
+  "name": "GymPulse — Gym Management",
+  "short_name": "GymPulse",
+  "description": "GymPulse — Run Your Gym. Not Your Register. Member tracking, expiries, payments, reports & WhatsApp automation.",
+  "start_url": "/?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait-primary",
+  "background_color": "#0b111c",
+  "theme_color": "#0b111c",
+  "categories": ["business", "productivity", "fitness"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Add Member",
+      "short_name": "Add Member",
+      "description": "Register a new gym member",
+      "url": "/members?action=new",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Record Payment",
+      "short_name": "Payment",
+      "description": "Collect a membership payment",
+      "url": "/payments?action=new",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Expiring Soon",
+      "short_name": "Expiries",
+      "description": "Check upcoming renewals",
+      "url": "/expiries",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}

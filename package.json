@@ -1,0 +1,38 @@
+{
+  "name": "fitledger",
+  "version": "1.0.0",
+  "private": true,
+  "description": "FitLedger — Commercial Gym Management SaaS (PERN + TypeScript)",
+  "workspaces": [
+    "shared",
+    "server",
+    "client"
+  ],
+  "scripts": {
+    "dev": "concurrently -n SHARED,SERVER,CLIENT -c cyan,green,blue \"npm run dev -w shared\" \"npm run dev -w server\" \"npm run dev -w client\"",
+    "build": "npm run build -w shared && npm run build -w server && npm run build -w client",
+    "typecheck": "npm run typecheck -w shared && npm run typecheck -w server && npm run typecheck -w client",
+    "lint": "eslint shared/src server/src client/src",
+    "test": "npm run test -w shared && npm run test -w server && npm run test -w client",
+    "db:generate": "npm run db:generate -w server",
+    "db:migrate": "npm run db:migrate -w server",
+    "db:seed": "npm run db:seed -w server",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.0",
+    "@types/node": "^22.15.0",
+    "concurrently": "^9.1.2",
+    "eslint": "^9.39.0",
+    "eslint-plugin-react-hooks": "^5.2.0",
+    "globals": "^16.0.0",
+    "typescript": "^5.8.3",
+    "typescript-eslint": "^8.31.0",
+    "vitest": "^3.2.7",
+    "@playwright/test": "^1.65.2",
+    "rollup": "npm:@rollup/wasm-node@^4.70.1"
+  },
+  "overrides": {
+    "rollup": "$rollup"
+  }
+}

@@ -1,0 +1,115 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --fl-canvas: #f7f8fa;
+  --fl-surface: #ffffff;
+  --fl-surface-subtle: #f9fafb;
+  --fl-surface-hover: #f3f4f6;
+  --fl-border: #e5e7eb;
+  --fl-border-subtle: #f3f4f6;
+  --fl-ink: #111827;
+  --fl-ink-body: #374151;
+  --fl-ink-muted: #6b7280;
+  --fl-ink-subtle: #9ca3af;
+  --fl-primary: #17243a;
+  --fl-primary-hover: #1f304d;
+  --fl-primary-fg: #ffffff;
+  --fl-primary-soft: #eef2f7;
+  --fl-primary-soft-fg: #17243a;
+  --fl-primary-soft-border: #d0d7e2;
+  --fl-success-fg: #15803d;
+  --fl-success-bg: #ecfdf3;
+  --fl-success-border: #abefc6;
+  --fl-warning-fg: #b45309;
+  --fl-warning-bg: #fffaeb;
+  --fl-warning-border: #fedf89;
+  --fl-danger-fg: #b91c1c;
+  --fl-danger-hover: #991b1b;
+  --fl-danger-bg: #fef3f2;
+  --fl-danger-border: #fecdca;
+  --fl-neutral-fg: #344054;
+  --fl-neutral-bg: #f2f4f7;
+  --fl-neutral-border: #e4e7ec;
+  --fl-brand-panel: #17243a;
+  color-scheme: light;
+}
+
+.dark {
+  --fl-canvas: #0b111c;
+  --fl-surface: #111a2b;
+  --fl-surface-subtle: #162238;
+  --fl-surface-hover: #1c2a44;
+  --fl-border: #23324d;
+  --fl-border-subtle: #1a273e;
+  --fl-ink: #f1f5f9;
+  --fl-ink-body: #cbd5e1;
+  --fl-ink-muted: #94a3b8;
+  --fl-ink-subtle: #64748b;
+  --fl-primary: #3b82f6;
+  --fl-primary-hover: #2563eb;
+  --fl-primary-fg: #ffffff;
+  --fl-primary-soft: #1a2b47;
+  --fl-primary-soft-fg: #93c5fd;
+  --fl-primary-soft-border: #2a436d;
+  --fl-success-fg: #34d399;
+  --fl-success-bg: rgba(16, 185, 129, 0.14);
+  --fl-success-border: rgba(52, 211, 153, 0.3);
+  --fl-warning-fg: #fbbf24;
+  --fl-warning-bg: rgba(245, 158, 11, 0.14);
+  --fl-warning-border: rgba(251, 191, 36, 0.3);
+  --fl-danger-fg: #f87171;
+  --fl-danger-hover: #dc2626;
+  --fl-danger-bg: rgba(239, 68, 68, 0.14);
+  --fl-danger-border: rgba(248, 113, 113, 0.3);
+  --fl-neutral-fg: #cbd5e1;
+  --fl-neutral-bg: #1e293b;
+  --fl-neutral-border: #334155;
+  --fl-brand-panel: #0f1929;
+  color-scheme: dark;
+}
+
+@layer base {
+  html {
+    font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+
+  body {
+    background-color: var(--fl-canvas);
+    color: var(--fl-ink);
+    overflow-x: hidden;
+    overscroll-behavior-y: contain;
+    transition: background-color 150ms ease, color 150ms ease;
+  }
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media print {
+  body {
+    background-color: #ffffff !important;
+    color: #111827 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+}
