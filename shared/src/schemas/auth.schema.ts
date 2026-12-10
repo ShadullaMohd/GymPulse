@@ -33,10 +33,31 @@ export const forgotPasswordSchema = z.object({
   email: z.string().trim().toLowerCase().email('Enter a valid email address'),
 });
 
+export const verifyResetOtpSchema = z.object({
+  email: z.string().trim().toLowerCase().email('Enter a valid email address'),
+  otp: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, 'Enter the 6-digit OTP sent to your email'),
+});
+
 export const resetPasswordSchema = z.object({
-  token: z.string().trim().min(20, 'Invalid or missing reset token'),
+  verificationToken: z
+    .string()
+    .trim()
+    .min(20, 'Verified OTP session expired. Please verify OTP again.'),
   newPassword: passwordPolicySchema,
 });
+
+export const resetPasswordFormSchema = z
+  .object({
+    newPassword: passwordPolicySchema,
+    confirmPassword: z.string().min(1, 'Please confirm your new password'),
+  })
+  .refine((data) => data.newPassword === data.confirmPassword, {
+    message: 'Passwords do not match',
+    path: ['confirmPassword'],
+  });
 
 export const changePasswordSchema = z.object({
   currentPassword: z.string().min(1, 'Current password is required'),
@@ -46,5 +67,7 @@ export const changePasswordSchema = z.object({
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
+export type VerifyResetOtpInput = z.infer<typeof verifyResetOtpSchema>;
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
+export type ResetPasswordFormInput = z.infer<typeof resetPasswordFormSchema>;
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;

@@ -52,15 +52,18 @@ export async function logout(req: Request, res: Response) {
 }
 
 export async function forgotPassword(req: Request, res: Response) {
-  await authService.requestPasswordReset(req.body);
-  return sendSuccess(
-    res,
-    { sent: true },
-    {
-      message:
-        'If an account exists for that email, password reset instructions have been sent.',
-    },
-  );
+  const result = await authService.requestPasswordReset(req.body);
+  return sendSuccess(res, result, {
+    message:
+      'If an account exists for that email, a 6-digit verification OTP has been sent to your mail.',
+  });
+}
+
+export async function verifyResetOtp(req: Request, res: Response) {
+  const result = await authService.verifyPasswordResetOtp(req.body);
+  return sendSuccess(res, result, {
+    message: 'OTP verified successfully. Please set your new password.',
+  });
 }
 
 export async function resetPassword(req: Request, res: Response) {

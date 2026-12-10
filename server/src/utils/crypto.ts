@@ -41,6 +41,19 @@ export function generateRandomToken(byteLength = 32): string {
   return crypto.randomBytes(byteLength).toString('hex');
 }
 
+export function generateNumericOtp(digits = 6): string {
+  const min = 10 ** (digits - 1);
+  const max = 10 ** digits;
+  return String(crypto.randomInt(min, max));
+}
+
+export function timingSafeEqualHex(a: string, b: string): boolean {
+  const bufA = Buffer.from(a, 'utf8');
+  const bufB = Buffer.from(b, 'utf8');
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
 export function encryptSecret(plainText: string): string {
   const iv = crypto.randomBytes(12);
   const cipher = crypto.createCipheriv('aes-256-gcm', AES_KEY, iv);

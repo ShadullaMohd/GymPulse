@@ -3,6 +3,7 @@ import {
   forgotPasswordSchema,
   loginSchema,
   resetPasswordSchema,
+  verifyResetOtpSchema,
 } from '@fitledger/shared';
 import { requireCsrf, requireSession } from '../../middleware/auth.js';
 import { strictAuthLimiter } from '../../middleware/rateLimit.js';
@@ -29,6 +30,13 @@ authRouter.post(
   strictAuthLimiter,
   validateBody(forgotPasswordSchema),
   asyncHandler(authController.forgotPassword),
+);
+
+authRouter.post(
+  '/verify-reset-otp',
+  strictAuthLimiter,
+  validateBody(verifyResetOtpSchema),
+  asyncHandler(authController.verifyResetOtp),
 );
 
 authRouter.post(

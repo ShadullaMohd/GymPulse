@@ -54,22 +54,36 @@ test.describe('Application Navigation & Authentication Security', () => {
       await expect(page.getByText(/Invalid|incorrect|credentials/i)).toBeVisible();
     });
 
-    await test.step('Validate Forgot Password form and API submission', async () => {
+    await test.step('Validate Forgot Password OTP flow and form validations', async () => {
       await authPage.forgotPasswordLink.click();
       await expect(page).toHaveURL('/forgot-password');
 
       await page.getByLabel('Registered Email').fill('bad-email');
-      await page.getByRole('button', { name: 'Send Reset Link' }).click();
+      await page.getByRole('button', { name: 'Send OTP' }).click();
       await expect(page.getByText('Enter a valid email address')).toBeVisible();
 
       await page.getByLabel('Registered Email').fill('owner@yourgym.in');
       const forgotResPromise = page.waitForResponse(
         (res) => res.url().includes('/api/v1/auth/forgot-password') && res.request().method() === 'POST',
       );
-      await page.getByRole('button', { name: 'Send Reset Link' }).click();
+      await page.getByRole('button', { name: 'Send OTP' }).click();
       expect((await forgotResPromise).status()).toBe(200);
-      await expect(page.getByText(/reset instructions have been sent/i)).toBeVisible();
-      await page.getByRole('link', { name: 'Back to Sign In' }).click();
+
+      await expect(page.getByRole('heading', { name: 'Verify email OTP' })).toBeVisible();
+      await page.getByLabel('6-Digit OTP').fill('123');
+      await page.getByRole('button', { name: 'Verify OTP' }).click();
+      await expect(page.getByText('Enter the 6-digit OTP sent to your email')).toBeVisible();
+
+      await page.getByLabel('6-Digit OTP').fill('123456');
+      const verifyResPromise = page.waitForResponse(
+        (res) => res.url().includes('/api/v1/auth/verify-reset-otp') && res.request().method() === 'POST',
+      );
+      await page.getByRole('button', { name: 'Verify OTP' }).click();
+      expect((await verifyResPromise).status()).toBe(400);
+      await expect(page.getByText(/invalid or has expired/i)).toBeVisible();
+
+      await page.getByRole('button', { name: 'Change email' }).click();
+      await page.getByRole('link', { name: 'Sign in' }).click();
       await expect(page).toHaveURL('/login');
     });
   });

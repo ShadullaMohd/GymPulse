@@ -43,7 +43,7 @@ export class AuthPage {
     const responsePromise = this.page.waitForResponse(
       (res) => res.url().includes('/api/v1/auth/forgot-password') && res.request().method() === 'POST',
     );
-    await this.page.getByRole('button', { name: 'Send Reset Link' }).click();
+    await this.page.getByRole('button', { name: 'Send OTP' }).click();
     return responsePromise;
   }
 

@@ -1,4 +1,6 @@
+import crypto from 'node:crypto';
 import type { Prisma } from '@prisma/client';
+import jwt from 'jsonwebtoken';
 import {
   approxDaysFromDuration,
   DEFAULT_GYM_FEATURES,
@@ -9,6 +11,7 @@ import {
   type ResetPasswordInput,
   type SubscriptionStatus,
   type SubscriptionTier,
+  type VerifyResetOtpInput,
 } from '@fitledger/shared';
 import { env } from '../../config/env.js';
 import { logger } from '../../config/logger.js';
@@ -21,12 +24,14 @@ import {
 } from '../../middleware/auth.js';
 import { emailService } from '../../services/email.service.js';
 import {
+  generateNumericOtp,
   generateRandomToken,
   hashPassword,
   sha256,
+  timingSafeEqualHex,
   verifyPassword,
 } from '../../utils/crypto.js';
-import { BadRequestError, UnauthorizedError } from '../../utils/errors.js';
+import { AppError, BadRequestError, UnauthorizedError } from '../../utils/errors.js';
 import { formatGymSummary } from '../../utils/gymSummary.js';
 import { recordAuditLog } from '../audit/audit.service.js';
 
@@ -456,7 +461,52 @@ export async function logoutSession(sessionId: string | undefined, rawRefreshTok
   }
 }
 
+export const OTP_EXPIRY_MINUTES = 10;
+export const MAX_OTP_VERIFY_ATTEMPTS = 5;
+const otpVerifyAttempts = new Map<string, number>();
+
+interface ResetVerificationPayload {
+  purpose: 'password_reset_otp';
+  tokenId: string;
+  userId: string;
+}
+
+function hashPasswordResetOtp(tokenId: string, otp: string): string {
+  return sha256(`otp:${tokenId}:${otp}`);
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function buildResetOtpEmailHtml(fullName: string, otp: string): string {
+  const safeName = escapeHtml(fullName);
+  return `
+  <div style="font-family:Inter,Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;background:#0F1117;color:#F8FAFC;border-radius:14px;border:1px solid #262A36;">
+    <p style="margin:0 0 8px;font-size:12px;letter-spacing:0.12em;text-transform:uppercase;color:#E2C26B;font-weight:700;">GymPulse Security</p>
+    <h1 style="margin:0 0 12px;font-size:20px;color:#FFFFFF;">Password Reset Verification Code</h1>
+    <p style="margin:0 0 20px;font-size:14px;line-height:1.6;color:#CBD5E1;">Hello ${safeName}, use the 6-digit verification OTP below to reset your GymPulse password. This code expires in <strong>${OTP_EXPIRY_MINUTES} minutes</strong>.</p>
+    <div style="margin:20px 0;padding:18px;text-align:center;background:#171A23;border:1px solid #E2C26B;border-radius:12px;">
+      <span style="font-family:'Courier New',monospace;font-size:32px;font-weight:700;letter-spacing:10px;color:#E2C26B;">${otp}</span>
+    </div>
+    <p style="margin:16px 0 0;font-size:12px;line-height:1.5;color:#94A3B8;">Do not share this OTP with anyone. If you did not request a password reset, you can safely ignore this email.</p>
+  </div>`.trim();
+}
+
 export async function requestPasswordReset(input: ForgotPasswordInput) {
+  if (!env.isTest && !emailService.isConfigured()) {
+    throw new AppError(
+      503,
+      'EMAIL_NOT_CONFIGURED',
+      'Email delivery service is not configured yet. Please configure BREVO_API_KEY, RESEND_API_KEY, or SMTP credentials in server environment.',
+    );
+  }
+
   const email = input.email.trim().toLowerCase();
   const user = await prisma.user.findUnique({
     where: { email },
@@ -464,14 +514,23 @@ export async function requestPasswordReset(input: ForgotPasswordInput) {
   });
 
   if (!user || !user.isActive || !user.email) {
-    return;
+    return { sent: true, expiresInMinutes: OTP_EXPIRY_MINUTES };
   }
 
-  const rawToken = generateRandomToken(32);
-  const tokenHash = sha256(rawToken);
-  const expiresAt = new Date(Date.now() + 30 * 60 * 1000);
+  const otp = generateNumericOtp(6);
+  const tokenId = crypto.randomUUID();
+  const tokenHash = hashPasswordResetOtp(tokenId, otp);
+  const expiresAt = new Date(Date.now() + OTP_EXPIRY_MINUTES * 60 * 1000);
 
   await prisma.$transaction(async (tx) => {
+    const previousOpenTokens = await tx.passwordResetToken.findMany({
+      where: { userId: user.id, usedAt: null },
+      select: { id: true },
+    });
+    for (const prev of previousOpenTokens) {
+      otpVerifyAttempts.delete(prev.id);
+    }
+
     await tx.passwordResetToken.updateMany({
       where: { userId: user.id, usedAt: null },
       data: { usedAt: new Date() },
@@ -479,6 +538,7 @@ export async function requestPasswordReset(input: ForgotPasswordInput) {
 
     await tx.passwordResetToken.create({
       data: {
+        id: tokenId,
         userId: user.id,
         tokenHash,
         expiresAt,
@@ -486,18 +546,112 @@ export async function requestPasswordReset(input: ForgotPasswordInput) {
     });
   });
 
-  const resetUrl = `${env.CLIENT_URL}/reset-password?token=${rawToken}`;
-  await emailService.send({
-    to: user.email,
-    subject: 'Reset your GymPulse password',
-    text: `Hello ${user.fullName},\n\nUse the link below within 30 minutes to reset your GymPulse password:\n${resetUrl}\n\nIf you did not request this, you can safely ignore this message.`,
+  try {
+    await emailService.send({
+      to: user.email,
+      subject: `${otp} is your GymPulse password reset OTP`,
+      text: `Hello ${user.fullName},\n\nYour 6-digit verification OTP to reset your GymPulse password is: ${otp}\n\nThis code is valid for ${OTP_EXPIRY_MINUTES} minutes. Do not share it with anyone.\n\nIf you did not request this, you can safely ignore this message.`,
+      html: buildResetOtpEmailHtml(user.fullName, otp),
+    });
+  } catch (err) {
+    // Invalidate the unsent OTP token so dead mail delivery does not leave an orphan token active
+    await prisma.passwordResetToken
+      .update({
+        where: { id: tokenId },
+        data: { usedAt: new Date() },
+      })
+      .catch(() => undefined);
+
+    logger.error({ err, userId: user.id }, 'Failed to send password reset OTP email');
+    if (err instanceof AppError) {
+      throw err;
+    }
+    throw new AppError(
+      502,
+      'EMAIL_DELIVERY_FAILED',
+      'Unable to send verification OTP email right now. Please try again shortly.',
+    );
+  }
+
+  return { sent: true, expiresInMinutes: OTP_EXPIRY_MINUTES };
+}
+
+export async function verifyPasswordResetOtp(input: VerifyResetOtpInput) {
+  const email = input.email.trim().toLowerCase();
+  const otp = input.otp.trim();
+
+  const user = await prisma.user.findUnique({
+    where: { email },
+    select: { id: true, isActive: true },
   });
+
+  if (!user || !user.isActive) {
+    throw new BadRequestError('OTP is invalid or has expired');
+  }
+
+  const record = await prisma.passwordResetToken.findFirst({
+    where: { userId: user.id, usedAt: null },
+    orderBy: { createdAt: 'desc' },
+  });
+
+  if (!record || record.expiresAt <= new Date()) {
+    if (record) {
+      otpVerifyAttempts.delete(record.id);
+    }
+    throw new BadRequestError('OTP is invalid or has expired');
+  }
+
+  const candidateHash = hashPasswordResetOtp(record.id, otp);
+  const matches = timingSafeEqualHex(candidateHash, record.tokenHash);
+
+  if (!matches) {
+    const attempts = (otpVerifyAttempts.get(record.id) ?? 0) + 1;
+    if (attempts >= MAX_OTP_VERIFY_ATTEMPTS) {
+      otpVerifyAttempts.delete(record.id);
+      await prisma.passwordResetToken.update({
+        where: { id: record.id },
+        data: { usedAt: new Date() },
+      });
+      throw new BadRequestError('Too many invalid OTP attempts. Please request a new OTP.');
+    }
+    otpVerifyAttempts.set(record.id, attempts);
+    throw new BadRequestError('Invalid OTP code. Please check your email and try again.');
+  }
+
+  otpVerifyAttempts.delete(record.id);
+
+  const verificationToken = jwt.sign(
+    {
+      purpose: 'password_reset_otp',
+      tokenId: record.id,
+      userId: user.id,
+    } satisfies ResetVerificationPayload,
+    env.JWT_ACCESS_SECRET,
+    { expiresIn: `${OTP_EXPIRY_MINUTES}m` },
+  );
+
+  return { verified: true, verificationToken };
 }
 
 export async function resetUserPassword(input: ResetPasswordInput, meta: RequestMeta) {
-  const tokenHash = sha256(input.token.trim());
+  let payload: ResetVerificationPayload;
+  try {
+    payload = jwt.verify(input.verificationToken.trim(), env.JWT_ACCESS_SECRET) as ResetVerificationPayload;
+  } catch {
+    throw new BadRequestError('OTP verification has expired. Please request a new OTP.');
+  }
+
+  if (
+    !payload ||
+    payload.purpose !== 'password_reset_otp' ||
+    !payload.tokenId ||
+    !payload.userId
+  ) {
+    throw new BadRequestError('Invalid password reset session. Please verify OTP again.');
+  }
+
   const record = await prisma.passwordResetToken.findUnique({
-    where: { tokenHash },
+    where: { id: payload.tokenId },
     include: {
       user: {
         include: {
@@ -510,21 +664,31 @@ export async function resetUserPassword(input: ResetPasswordInput, meta: Request
     },
   });
 
-  if (!record || record.usedAt || record.expiresAt <= new Date() || !record.user.isActive) {
-    throw new BadRequestError('Reset link is invalid or has expired');
+  if (
+    !record ||
+    record.userId !== payload.userId ||
+    record.usedAt ||
+    record.expiresAt <= new Date() ||
+    !record.user.isActive
+  ) {
+    throw new BadRequestError('OTP is invalid, already used, or has expired');
   }
 
   const passwordHash = await hashPassword(input.newPassword);
 
   await prisma.$transaction(async (tx) => {
+    const consumed = await tx.passwordResetToken.updateMany({
+      where: { id: record.id, usedAt: null },
+      data: { usedAt: new Date() },
+    });
+
+    if (consumed.count !== 1) {
+      throw new BadRequestError('OTP has already been used. Please request a new OTP.');
+    }
+
     await tx.user.update({
       where: { id: record.userId },
       data: { passwordHash },
-    });
-
-    await tx.passwordResetToken.update({
-      where: { id: record.id },
-      data: { usedAt: new Date() },
     });
 
     await tx.authSession.updateMany({
@@ -545,6 +709,7 @@ export async function resetUserPassword(input: ResetPasswordInput, meta: Request
     });
   });
 
+  otpVerifyAttempts.delete(record.id);
   invalidateAuthUserCache(record.userId);
 }
 
