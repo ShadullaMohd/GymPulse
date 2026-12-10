@@ -85,12 +85,32 @@ export const SAMPLE_PNG_BUFFER = Buffer.from(
   'base64',
 );
 
+export function addDaysIstIso(daysOffset: number): string {
+  const istNowStr = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+  const [y, m, d] = istNowStr.split('-').map(Number);
+  const dt = new Date(Date.UTC(y!, m! - 1, d!));
+  dt.setUTCDate(dt.getUTCDate() + daysOffset);
+  return dt.toISOString().slice(0, 10);
+}
+
 export const INVALID_BOUNDARY_INPUTS = {
   shortName: 'A',
+  blankSpaces: '   ',
   invalidPhone: '12345',
+  invalidIndianPrefixPhone: '5876543210',
   invalidEmail: 'not-an-email',
   weakPassword: 'weak',
+  noDigitPassword: 'OnlyLettersPassword',
+  noLetterPassword: '1234567890',
   negativePrice: '-100',
   zeroDuration: '0',
+  overflowDuration: '3651',
+  internationalPhone: '+14155550199',
+  zeroPrefixedIndianPhone: (tenDigit: string) => `0${tenDigit.slice(0, 5)}-${tenDigit.slice(5)}`,
   specialCharsName: `Aarav O'Connor & Sons "Pro" — #1`,
 } as const;

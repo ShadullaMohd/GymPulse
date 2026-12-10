@@ -9,6 +9,8 @@ export class MemberDetailPage {
 
   async assignPlan(options: {
     planIndex?: number;
+    startDate?: string;
+    expiryDate?: string;
     discount?: string;
     initialPaymentAmount?: string;
     method?: 'UPI' | 'CASH' | 'CARD' | 'BANK_TRANSFER' | 'OTHER';
@@ -26,6 +28,12 @@ export class MemberDetailPage {
 
     if (options.planIndex !== undefined) {
       await dialog.getByLabel('Membership Plan *').selectOption({ index: options.planIndex });
+    }
+    if (options.startDate !== undefined) {
+      await dialog.getByLabel('Start Date *').fill(options.startDate);
+    }
+    if (options.expiryDate !== undefined) {
+      await dialog.getByLabel('Expiry Date *').fill(options.expiryDate);
     }
     if (options.discount !== undefined) {
       await dialog.getByLabel('Discount (₹)').fill(options.discount);

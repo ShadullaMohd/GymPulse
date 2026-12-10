@@ -11,6 +11,7 @@ import { ReportsPage } from '../pages/ReportsPage';
 import { SettingsPage } from '../pages/SettingsPage';
 import { SuperAdminPage } from '../pages/SuperAdminPage';
 import { WhatsAppPage } from '../pages/WhatsAppPage';
+import { loginPageViaApi, provisionGymWithRolesApi, createSuiteTenant } from '../support/apiSetup';
 import { e2eEnv } from '../support/env';
 import { buildProvisionGymData, type ProvisionGymData } from '../support/testData';
 
@@ -38,6 +39,7 @@ export interface AppFixtures {
   ) => Promise<ProvisionedTenant>;
   loginAsOwner: (tenant: ProvisionedTenant, usePhone?: boolean) => Promise<void>;
   loginAsSuperAdmin: () => Promise<void>;
+  loginViaApi: (identifier: string, password: string, landing?: '/' | '/super-admin') => Promise<string>;
 }
 
 async function apiProvisionTenant(
@@ -176,6 +178,13 @@ export const test = base.extend<AppFixtures>({
       await expect(page.getByRole('heading', { name: 'Platform Overview' })).toBeVisible();
     });
   },
+  loginViaApi: async ({ page }, use) => {
+    await use((identifier, password, landing = '/') =>
+      loginPageViaApi(page, identifier, password, landing),
+    );
+  },
 });
+
+export { createSuiteTenant, provisionGymWithRolesApi };
 
 export { expect };

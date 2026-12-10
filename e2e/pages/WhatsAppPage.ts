@@ -22,6 +22,7 @@ export class WhatsAppPage {
     const enableToggle = this.page
       .locator('div')
       .filter({ has: this.page.getByText('Enable WhatsApp Automation', { exact: true }) })
+      .filter({ hasNot: this.page.getByText('Daily Gym Owner Summary via WhatsApp', { exact: true }) })
       .getByRole('checkbox')
       .first();
 
@@ -41,6 +42,7 @@ export class WhatsAppPage {
       const ownerToggle = this.page
         .locator('div')
         .filter({ has: this.page.getByText('Daily Gym Owner Summary via WhatsApp', { exact: true }) })
+        .filter({ hasNot: this.page.getByText('Enable WhatsApp Automation', { exact: true }) })
         .getByRole('checkbox')
         .first();
       const checked = await ownerToggle.isChecked();

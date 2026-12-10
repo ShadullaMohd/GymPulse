@@ -13,10 +13,13 @@ export class NavigationShell {
 
   async signOut() {
     const signOutBtn = this.page.getByRole('button', { name: 'Sign out' }).first();
+    const moreBtn = this.page.getByRole('button', { name: 'More' });
+    await signOutBtn.or(moreBtn).first().waitFor({ state: 'visible' });
+
     if (await signOutBtn.isVisible()) {
       await signOutBtn.click();
     } else {
-      await this.page.getByRole('button', { name: 'More' }).click();
+      await moreBtn.click();
       await this.page.getByRole('button', { name: 'Sign Out' }).click();
     }
     await expect(this.page).toHaveURL('/login');

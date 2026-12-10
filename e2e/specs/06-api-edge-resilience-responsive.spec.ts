@@ -1,20 +1,23 @@
-import { expect, test } from '../fixtures/appFixtures';
+import { createSuiteTenant, expect, test } from '../fixtures/appFixtures';
+import type { ProvisionedGymWithRoles } from '../support/apiSetup';
 import { buildMemberData } from '../support/testData';
 
-test.describe('API Resilience, Edge Cases, Double-Submit Guards & Cross-Device Responsive QA', () => {
-  test('handles API 500 errors, offline failures, empty search states, rapid submission guard, and mid-workflow refresh', async ({
-    page,
-    dashboardPage,
-    membersPage,
-    paymentsPage,
-    provisionIsolatedTenant,
-    loginAsOwner,
-    pageErrors: _pageErrors,
-  }) => {
-    const tenant = await provisionIsolatedTenant({ label: 'ResilienceQA' });
-    await loginAsOwner(tenant);
+test.describe('API Resilience, Empty States, Double-Submit Guards & Cross-Device Responsive QA', () => {
+  let suite: ProvisionedGymWithRoles;
 
-    await test.step('Render graceful Dashboard error state on API 500 and recover via Retry', async () => {
+  test.beforeAll(async () => {
+    suite = await createSuiteTenant({ label: 'RespSuite' });
+  });
+
+  test.describe('Network Faults, Empty States & Concurrency Guards', () => {
+    test('renders graceful Dashboard error card on API 500 and recovers on Retry', async ({
+      page,
+      loginViaApi,
+      pageErrors: _pageErrors,
+    }) => {
+      await loginViaApi(suite.owner.email, suite.owner.password);
+      await expect(page.getByRole('heading', { name: 'Dashboard', exact: true })).toBeVisible();
+
       let failDashboard = true;
       await page.route(/\/api\/v1\/dashboard/, async (route) => {
         if (failDashboard) {
@@ -23,7 +26,7 @@ test.describe('API Resilience, Edge Cases, Double-Submit Guards & Cross-Device R
             contentType: 'application/json',
             body: JSON.stringify({
               success: false,
-              error: { code: 'INTERNAL_ERROR', message: 'Simulated database error' },
+              error: { code: 'INTERNAL_ERROR', message: 'Simulated database outage' },
             }),
           });
           return;
@@ -37,10 +40,18 @@ test.describe('API Resilience, Edge Cases, Double-Submit Guards & Cross-Device R
       failDashboard = false;
       await page.getByRole('button', { name: 'Retry' }).click();
       await expect(page.getByText('Total Members')).toBeVisible();
-      await page.unroute(/\/api\/v1\/dashboard/);
     });
 
-    await test.step('Render graceful error alert on Members network abort and clean empty states', async () => {
+    test('renders network abort fallback and empty directory / empty search states on Members', async ({
+      page,
+      membersPage,
+      provisionIsolatedTenant,
+      loginViaApi,
+      pageErrors: _pageErrors,
+    }) => {
+      const emptyGym = await provisionIsolatedTenant({ label: 'EmptyDir' });
+      await loginViaApi(emptyGym.ownerEmail, emptyGym.initialPassword);
+
       await page.route('**/api/v1/members**', async (route) => {
         if (route.request().method() === 'GET' && !route.request().url().includes('/members/')) {
           await route.abort('failed');
@@ -62,7 +73,29 @@ test.describe('API Resilience, Edge Cases, Double-Submit Guards & Cross-Device R
       await expect(page.getByText('No matching members found')).toBeVisible();
     });
 
-    await test.step('Prevent accidental duplicate member submission while POST is in flight and preserve state on refresh', async () => {
+    test('renders clean empty states on Payments Ledger and Outstanding Dues on new workspace', async ({
+      page,
+      paymentsPage,
+      provisionIsolatedTenant,
+      loginViaApi,
+      pageErrors: _pageErrors,
+    }) => {
+      const emptyGym = await provisionIsolatedTenant({ label: 'EmptyPay' });
+      await loginViaApi(emptyGym.ownerEmail, emptyGym.initialPassword);
+
+      await paymentsPage.goto();
+      await expect(page.getByText('No payments recorded')).toBeVisible();
+      await paymentsPage.openOutstandingDuesTab();
+      await expect(page.getByText('No pending member dues')).toBeVisible();
+    });
+
+    test('disables Create Member button while POST is in flight and persists record across refresh', async ({
+      page,
+      membersPage,
+      loginViaApi,
+      pageErrors: _pageErrors,
+    }) => {
+      await loginViaApi(suite.owner.email, suite.owner.password);
       const m = buildMemberData('Idempotent');
       let postCount = 0;
       let releasePost!: () => void;
@@ -91,10 +124,8 @@ test.describe('API Resilience, Edge Cases, Double-Submit Guards & Cross-Device R
       await dialog.getByLabel('Full Name *').fill(m.fullName);
       await dialog.getByLabel('Phone Number *').fill(m.phone);
 
-      const submitBtn = dialog.getByRole('button', { name: 'Create Member' });
-      await submitBtn.click();
+      await dialog.getByRole('button', { name: 'Create Member' }).click();
       await postIntercepted;
-      // While POST is in flight, button disables immediately and blocks rapid second submit
       await expect(dialog.locator('button[type="submit"]')).toBeDisabled();
       releasePost();
 
@@ -102,33 +133,21 @@ test.describe('API Resilience, Edge Cases, Double-Submit Guards & Cross-Device R
       expect(postCount).toBe(1);
       await page.unroute('**/api/v1/members');
 
-      // Refresh mid-workflow confirms saved record persists from database
       await page.reload();
       await expect(page.getByRole('heading', { name: m.fullName })).toBeVisible();
     });
-
-    await test.step('Verify Payments empty ledger state renders gracefully', async () => {
-      await paymentsPage.goto();
-      await expect(page.getByText('No payments recorded')).toBeVisible();
-    });
-
-    void dashboardPage;
   });
 
-  test('verifies PWA manifest, service worker, tablet drawer, mobile bottom nav, and zero horizontal overflow across viewports', async ({
-    page,
-    navShell,
-    provisionIsolatedTenant,
-    loginAsOwner,
-    pageErrors: _pageErrors,
-  }) => {
-    const tenant = await provisionIsolatedTenant({ label: 'ResponsiveQA' });
-    await loginAsOwner(tenant);
-
-    await test.step('Validate PWA manifest and service worker availability', async () => {
+  test.describe('PWA Assets & Responsive Layouts (1440px Desktop to 320px Mobile)', () => {
+    test('exposes valid standalone PWA manifest and service worker script', async ({
+      page,
+      loginViaApi,
+      pageErrors: _pageErrors,
+    }) => {
+      await loginViaApi(suite.owner.email, suite.owner.password);
       const manifestRes = await page.request.get('/manifest.webmanifest');
       expect(manifestRes.status()).toBe(200);
-      const manifest = await manifestRes.json();
+      const manifest = (await manifestRes.json()) as { display: string; short_name: string };
       expect(manifest.display).toBe('standalone');
       expect(manifest.short_name).toBe('GymPulse');
 
@@ -136,20 +155,17 @@ test.describe('API Resilience, Edge Cases, Double-Submit Guards & Cross-Device R
       expect(swRes.status()).toBe(200);
     });
 
-    await test.step('Validate desktop, laptop, tablet, mobile, and 320px viewports have zero horizontal overflow', async () => {
+    test('enforces zero horizontal overflow on Desktop (1440px) and Laptop (1024px) viewports', async ({
+      page,
+      navShell,
+      loginViaApi,
+      pageErrors: _pageErrors,
+    }) => {
+      await loginViaApi(suite.owner.email, suite.owner.password);
       const viewports = [
-        { name: 'desktop', width: 1440, height: 900, routes: ['/', '/members', '/payments'] },
-        { name: 'laptop', width: 1024, height: 768, routes: ['/', '/members'] },
-        { name: 'tablet', width: 768, height: 1024, routes: ['/', '/members', '/expiries'] },
-        {
-          name: 'mobile',
-          width: 375,
-          height: 812,
-          routes: ['/', '/members', '/expiries', '/payments', '/reports', '/settings'],
-        },
-        { name: 'small-mobile', width: 320, height: 640, routes: ['/', '/members', '/settings'] },
+        { name: 'desktop', width: 1440, height: 900, routes: ['/', '/members', '/payments', '/expiries'] },
+        { name: 'laptop', width: 1024, height: 768, routes: ['/', '/members', '/reports'] },
       ];
-
       for (const vp of viewports) {
         await page.setViewportSize({ width: vp.width, height: vp.height });
         for (const route of vp.routes) {
@@ -160,12 +176,46 @@ test.describe('API Resilience, Edge Cases, Double-Submit Guards & Cross-Device R
       }
     });
 
-    await test.step('Verify tablet collapsible drawer and mobile bottom navigation + Install Now sheet', async () => {
+    test('renders collapsible Tablet drawer (768px) cleanly with zero horizontal overflow', async ({
+      page,
+      navShell,
+      loginViaApi,
+      pageErrors: _pageErrors,
+    }) => {
+      await loginViaApi(suite.owner.email, suite.owner.password);
       await page.setViewportSize({ width: 768, height: 1024 });
+
+      for (const route of ['/', '/members', '/expiries']) {
+        await page.goto(route);
+        await expect(page.locator('h1').first()).toBeVisible();
+        await navShell.verifyNoHorizontalOverflow(`${route} (tablet)`);
+      }
+
       await page.goto('/');
       await navShell.openTabletDrawer();
       await page.getByRole('link', { name: 'Reports' }).first().click();
       await expect(page).toHaveURL('/reports');
+    });
+
+    test('renders Mobile bottom nav bar, Install Now sheet & zero overflow at 375px and 320px', async ({
+      page,
+      navShell,
+      loginViaApi,
+      pageErrors: _pageErrors,
+    }) => {
+      await loginViaApi(suite.owner.email, suite.owner.password);
+
+      for (const vp of [
+        { name: 'mobile', width: 375, height: 812, routes: ['/', '/members', '/expiries', '/payments', '/reports', '/settings'] },
+        { name: 'small-mobile', width: 320, height: 640, routes: ['/', '/members', '/settings'] },
+      ]) {
+        await page.setViewportSize({ width: vp.width, height: vp.height });
+        for (const route of vp.routes) {
+          await page.goto(route);
+          await expect(page.locator('h1').first()).toBeVisible();
+          await navShell.verifyNoHorizontalOverflow(`${route} (${vp.name})`);
+        }
+      }
 
       await page.setViewportSize({ width: 375, height: 812 });
       await page.goto('/');

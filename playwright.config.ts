@@ -31,7 +31,7 @@ export default defineConfig({
     },
     {
       name: 'firefox',
-      testMatch: /0(1|3|6).*\.spec\.ts/,
+      testMatch: /0(1|3|6|8).*\.spec\.ts/,
       use: {
         ...devices['Desktop Firefox'],
         viewport: { width: 1280, height: 800 },
@@ -39,7 +39,7 @@ export default defineConfig({
     },
     {
       name: 'webkit',
-      testMatch: /0(1|3|6).*\.spec\.ts/,
+      testMatch: /0(1|3|6|8).*\.spec\.ts/,
       use: {
         ...devices['Desktop Safari'],
         viewport: { width: 1280, height: 800 },
